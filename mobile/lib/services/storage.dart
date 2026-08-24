@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sophie/models/dashboard_data.dart';
+import 'package:sophie/models/note_history_entry.dart';
 import 'package:sophie/models/pending_snooze.dart';
 import 'package:sophie/models/scheduled_notification.dart';
 import 'package:sophie/models/settings.dart';
@@ -18,6 +19,8 @@ class Storage {
   static const String _mutedUntilKey = 'muted_until';
   static const String _offlineNoteEventsKey = 'offline_note_events';
   static const String _offlineTaskEventsKey = 'offline_task_events';
+  static const String _settingsKey = 'settings';
+  static const String _noteBackupKey = 'note_backups';
 
   static late SharedPreferences _prefs;
   static late EventStorage<NoteEvent> noteEvents;
@@ -54,6 +57,8 @@ class Storage {
     await _prefs.remove(_mutedUntilKey);
     await _prefs.remove(_offlineNoteEventsKey);
     await _prefs.remove(_offlineTaskEventsKey);
+    await _prefs.remove(_settingsKey);
+    await _prefs.remove(_noteBackupKey);
   }
 
   static DashboardData? getDashboardData() {
@@ -227,16 +232,54 @@ class Storage {
   /// Settings
   ///////////////////////////////////////////////////////////////////////////////
   static Future setSettings(Settings settings) async {
-    await _prefs.setString('settings', jsonEncode(settings.toJson()));
+    await _prefs.setString(_settingsKey, jsonEncode(settings.toJson()));
   }
 
   static Settings? getSettings() {
-    final raw = _prefs.getString('settings');
+    final raw = _prefs.getString(_settingsKey);
     if (raw == null) return null;
     try {
       return Settings.fromJson(jsonDecode(raw) as Map<String, dynamic>);
     } catch (_) {
       return null;
     }
+  }
+
+  ////////////////////////////////////////////////////////////////////////////////
+  /// Note backups
+  ////////////////////////////////////////////////////////////////////////////////
+  static const int _maxNoteBackups = 50;
+
+  static List<NoteHistoryEntry> getNoteBackups(String noteId) {
+    final raw = _prefs.getString(_noteBackupKey);
+    if (raw == null) return [];
+    try {
+      return ((jsonDecode(raw) as Map<String, dynamic>)[noteId] as List?)
+              ?.cast<Map<String, dynamic>>()
+              .reversed
+              .map(NoteHistoryEntry.fromJson)
+              .toList() ??
+          [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  static Future saveNoteBackup(String noteId, String text) async {
+    final raw = _prefs.getString(_noteBackupKey);
+    final Map<String, dynamic> map = raw == null
+        ? {}
+        : jsonDecode(raw) as Map<String, dynamic>;
+    final history = (map[noteId] as List?)?.cast<Map<String, dynamic>>() ?? [];
+    final entry = NoteHistoryEntry(
+      id: history.length,
+      text: text,
+      createdAt: DateTime.now(),
+    );
+    final updated = [...history, entry.toJson()];
+    map[noteId] = updated.length > _maxNoteBackups
+        ? updated.sublist(updated.length - _maxNoteBackups)
+        : updated;
+    await _prefs.setString(_noteBackupKey, jsonEncode(map));
   }
 }

@@ -14,6 +14,7 @@ import 'package:sophie/services/note_events.dart';
 import 'package:sophie/services/backend.dart';
 import 'package:sophie/screens/add_collaborator_screen.dart';
 import 'package:sophie/services/markdown_text_controller.dart';
+import 'package:sophie/services/storage.dart';
 import 'package:sophie/services/user_service.dart';
 import 'package:sophie/utils/note_colors.dart';
 import 'package:sophie/dialogs/delete_file_dialog.dart';
@@ -26,13 +27,13 @@ import 'package:uuid/uuid.dart';
 const _uuId = Uuid();
 
 class AddNoteScreen extends StatefulWidget {
-  // When non-null the screen is in edit mode
   final Note? existingNote;
-  // True when the note was opened without a server lock (no connectivity).
+  final bool lockFailed;
   final bool offlineMode;
 
   const AddNoteScreen({
     super.key,
+    required this.lockFailed,
     required this.offlineMode,
     this.existingNote,
   });
@@ -100,7 +101,7 @@ class _AddNoteScreenState extends State<AddNoteScreen>
 
     if (_isEditing) WidgetsBinding.instance.addObserver(this);
 
-    if (_isEditing && !widget.offlineMode) {
+    if (_isEditing && !widget.lockFailed) {
       _startLockHeartbeat();
     }
   }
@@ -198,7 +199,7 @@ class _AddNoteScreenState extends State<AddNoteScreen>
   void _startLockHeartbeat() {
     _lockHeartbeat = Timer.periodic(const Duration(seconds: 20), (_) async {
       try {
-        if (getIt.isRegistered(type: BackendNote)) {
+        if (!widget.offlineMode) {
           await getIt<BackendNote>().refreshNoteLock(widget.existingNote!.id);
         }
         if (mounted && _lockError) setState(() => _lockError = false);
@@ -216,7 +217,7 @@ class _AddNoteScreenState extends State<AddNoteScreen>
       _lockHeartbeat?.cancel();
       _lockHeartbeat = null;
     } else if (state == AppLifecycleState.resumed && _lockHeartbeat == null) {
-      if (!widget.offlineMode) _startLockHeartbeat();
+      if (!widget.lockFailed) _startLockHeartbeat();
     }
   }
 
@@ -224,10 +225,12 @@ class _AddNoteScreenState extends State<AddNoteScreen>
     setState(() => _loadingHistory = true);
     List<NoteHistoryEntry> history = [];
     try {
-      if (getIt.isRegistered(type: BackendNote)) {
+      if (!widget.offlineMode) {
         history = await getIt<BackendNote>().getNoteHistory(
           widget.existingNote!.id,
         );
+      } else {
+        history = Storage.getNoteBackups(widget.existingNote!.id);
       }
     } catch (_) {
       if (mounted) {
@@ -286,10 +289,10 @@ class _AddNoteScreenState extends State<AddNoteScreen>
   }
 
   Future _releaseEditLock() async {
-    if (!_isEditing || widget.offlineMode) return;
+    if (!_isEditing || widget.lockFailed) return;
     setState(() => _releasingLock = true);
     try {
-      if (getIt.isRegistered(type: BackendNote)) {
+      if (!widget.offlineMode) {
         await getIt<BackendNote>().releaseNoteLock(widget.existingNote!.id);
       }
     } catch (_) {
@@ -308,6 +311,13 @@ class _AddNoteScreenState extends State<AddNoteScreen>
     });
 
     try {
+      if (_isEditing && widget.offlineMode) {
+        Storage.saveNoteBackup(
+          widget.existingNote!.id,
+          widget.existingNote!.text,
+        );
+      }
+
       final event = NoteSavedEvent(
         collaborators: _collaborators
             .map((c) => (userId: c.$1.id, right: c.$2))
@@ -321,7 +331,7 @@ class _AddNoteScreenState extends State<AddNoteScreen>
         noteId: _isEditing ? widget.existingNote!.id : null,
         text: _textController.text.trim(),
         todoList: _todoList,
-        hasLockAlready: !widget.offlineMode,
+        hasLockAlready: !widget.lockFailed,
       );
       await NoteEventBus.instance.emit(event);
 
@@ -360,9 +370,9 @@ class _AddNoteScreenState extends State<AddNoteScreen>
           ),
 
           actions: [
-            if (_lockError || widget.offlineMode)
+            if (_lockError || widget.lockFailed)
               Tooltip(
-                message: widget.offlineMode
+                message: widget.lockFailed
                     ? 'Offline — changes will sync when connected'
                     : 'Could not extend edit lock — will retry',
                 child: Padding(

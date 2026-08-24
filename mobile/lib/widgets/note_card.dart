@@ -145,7 +145,7 @@ class _NoteCardState extends State<NoteCard> {
     setState(() => _acquiringLock = true);
 
     String latestText = widget.note.text;
-    bool offlineMode = false;
+    bool lockFailed = false;
     try {
       if (getIt.isRegistered(type: BackendNote)) {
         final result = await getIt<BackendNote>().acquireNoteLock(
@@ -167,7 +167,7 @@ class _NoteCardState extends State<NoteCard> {
       return;
     } catch (_) {
       // Network error: open in offline mode so the user can still edit.
-      offlineMode = true;
+      lockFailed = true;
     }
 
     if (!ctx.mounted) return;
@@ -183,13 +183,22 @@ class _NoteCardState extends State<NoteCard> {
 
     final result = await Navigator.of(ctx).push<bool>(
       MaterialPageRoute(
-        builder: (_) =>
-            AddNoteScreen(existingNote: widget.note, offlineMode: offlineMode),
+        builder: (_) => AddNoteScreen(
+          existingNote: widget.note,
+          lockFailed: lockFailed,
+          offlineMode: !getIt.isRegistered(type: BackendNote),
+        ),
       ),
     );
 
     if (result == true && mounted) {
       setState(() => _checkedItems.clear());
+
+      await Scrollable.ensureVisible(
+        context,
+        duration: const Duration(milliseconds: 400),
+        alignment: 0.2,
+      );
     } else if (mounted) {
       setState(() {
         widget.note.text = latestText;
@@ -354,6 +363,9 @@ class _NoteCardState extends State<NoteCard> {
       h4Padding: const EdgeInsets.only(top: 8, bottom: 8),
       h5Padding: const EdgeInsets.only(top: 8, bottom: 8),
       h6Padding: const EdgeInsets.only(top: 8, bottom: 8),
+      horizontalRuleDecoration: BoxDecoration(
+        border: Border(bottom: BorderSide(width: 1, color: theme.dividerColor)),
+      ),
     );
   }
 

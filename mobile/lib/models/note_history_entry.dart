@@ -15,4 +15,10 @@ class NoteHistoryEntry {
         text: json['text'] as String,
         createdAt: DateTime.parse(json['createdAt'] as String).toLocal(),
       );
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'text': text,
+    'createdAt': createdAt.toIso8601String(),
+  };
 }

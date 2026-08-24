@@ -42,6 +42,7 @@ class _NotesScreenState extends State<NotesScreen> {
 
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   final _scrollController = ScrollController();
+  final _noteKeys = <String, GlobalKey>{};
   late final EventSubscription<NoteEvent> _noteEventSub;
   late final AppEventSubscription _appEventSub;
 
@@ -275,7 +276,10 @@ class _NotesScreenState extends State<NotesScreen> {
         onPressed: () async {
           await Navigator.of(context).push<bool>(
             MaterialPageRoute(
-              builder: (_) => AddNoteScreen(offlineMode: widget.usingCache),
+              builder: (_) => AddNoteScreen(
+                offlineMode: widget.offlineMode,
+                lockFailed: widget.usingCache,
+              ),
             ),
           );
         },
@@ -311,21 +315,35 @@ class _NotesScreenState extends State<NotesScreen> {
                       ),
                     ],
                   )
-                : ListView.separated(
+                : SingleChildScrollView(
                     physics: const AlwaysScrollableScrollPhysics(),
                     controller: _scrollController,
                     padding: const EdgeInsets.all(4),
-                    itemCount: filtered.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 8),
-                    itemBuilder: (context, index) {
-                      final note = filtered[index];
-                      return NoteCard(
-                        key: ValueKey(note.id),
-                        note: note,
-                        scrollController: _scrollController,
-                        allowOverlay: widget.isActive,
-                      );
-                    },
+                    child: Column(
+                      children: [
+                        for (
+                          var index = 0;
+                          index < filtered.length;
+                          index++
+                        ) ...[
+                          if (index > 0) const SizedBox(height: 8),
+                          Builder(
+                            builder: (context) {
+                              final note = filtered[index];
+                              return NoteCard(
+                                key: _noteKeys.putIfAbsent(
+                                  note.id,
+                                  GlobalKey.new,
+                                ),
+                                note: note,
+                                scrollController: _scrollController,
+                                allowOverlay: widget.isActive,
+                              );
+                            },
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
           );
         },
