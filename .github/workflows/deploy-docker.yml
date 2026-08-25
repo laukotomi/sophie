@@ -1,0 +1,65 @@
+name: Deploy api
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: eg. 1.0.0
+        type: string
+        required: true
+
+      description:
+        description: What's new?
+        type: string
+        required: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      REGISTRY: ghcr.io
+      APP_NAME: sophie
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set image name
+        run: |
+          echo "IMAGE=${REGISTRY}/$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')/${APP_NAME}" >> "$GITHUB_ENV"
+
+      - name: Build and push image
+        run: |
+          docker build \
+            --build-arg VERSION=${{ github.event.inputs.version }} \
+            -f api/Dockerfile \
+            -t ${{ env.IMAGE }}:${{ github.event.inputs.version }} \
+            -t ${{ env.IMAGE }}:latest \
+            .
+          docker push ${{ env.IMAGE }}:${{ github.event.inputs.version }}
+          docker push ${{ env.IMAGE }}:latest
+          docker image prune -a -f
+
+      - name: Create tag
+        run: |
+          git tag -f v${{ github.event.inputs.version }}
+          git push --force origin v${{ github.event.inputs.version }}
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Release Sophie ${{ github.event.inputs.version }}
+          tag_name: v${{ github.event.inputs.version }}
+          body: ${{ github.event.inputs.description }}
+          draft: false
+          prerelease: false
+
