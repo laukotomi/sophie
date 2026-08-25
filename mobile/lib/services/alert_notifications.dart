@@ -34,12 +34,13 @@ class AlertNotifications {
       final muted = mutedUntil != null && !fireAt.isAfter(mutedUntil);
 
       final notification = await Alerts.setAlarmAt(
-        alarmId,
-        fireAt,
-        taskId,
-        text,
-        settings,
+        alarmId: alarmId,
+        fireAt: fireAt,
+        taskId: taskId,
+        text: text,
+        settings: settings,
         alertType: muted ? AlertTypes.notification : AlertTypes.both,
+        silent: alert.silent,
       );
 
       notification.rescheduled = rescheduledAt != null;
@@ -58,8 +59,12 @@ class AlertNotifications {
     int alarmId,
     String taskId,
     DateTime fireAt,
-    String text,
   ) async {
+    final alert = Storage.getScheduledNotification(taskId, alarmId);
+    if (alert == null) {
+      throw Exception('No alert found for taskId=$taskId, alarmId=$alarmId');
+    }
+
     await Alerts.cancelByAlarmId(alarmId);
     final settings = Storage.getSettings() ?? Settings();
 
@@ -67,12 +72,13 @@ class AlertNotifications {
         Storage.mutedUntil != null && !fireAt.isAfter(Storage.mutedUntil!);
 
     final notification = await Alerts.setAlarmAt(
-      alarmId,
-      fireAt,
-      taskId,
-      text,
-      settings,
+      alarmId: alarmId,
+      fireAt: fireAt,
+      taskId: taskId,
+      text: alert.body,
+      settings: settings,
       alertType: muted ? AlertTypes.notification : AlertTypes.both,
+      silent: alert.silent,
     );
 
     notification.rescheduled = true;
@@ -145,15 +151,16 @@ class AlertNotifications {
     List<ScheduledNotification> updated = [];
 
     for (final alert in alerts) {
-      if (!alert.muted) continue;
+      if (!alert.muted || alert.silent) continue;
 
       await Alerts.setAlarmAt(
-        alert.id,
-        alert.scheduledDateTime,
-        alert.taskId,
-        alert.body,
-        settings,
+        alarmId: alert.id,
+        fireAt: alert.scheduledDateTime,
+        taskId: alert.taskId,
+        text: alert.body,
+        settings: settings,
         alertType: AlertTypes.alarm,
+        silent: alert.silent,
       );
 
       alert.muted = false;

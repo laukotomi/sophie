@@ -12,6 +12,7 @@ import 'package:sophie/screens/snooze_picker_screen.dart';
 import 'package:sophie/services/alert_notifications.dart';
 import 'package:sophie/services/storage.dart';
 import 'package:sophie/services/task_events.dart';
+import 'package:sophie/utils/time_utils.dart';
 
 enum AlertTypes { alarm, notification, both }
 
@@ -39,38 +40,43 @@ class Alerts {
     await AwesomeNotifications().cancelAll();
   }
 
-  static Future<ScheduledNotification> setAlarmAt(
-    int alarmId,
-    DateTime fireAt,
-    String taskId,
-    String text,
-    Settings settings, {
-    AlertTypes alertType = AlertTypes.both,
+  static Future<ScheduledNotification> setAlarmAt({
+    required int alarmId,
+    required DateTime fireAt,
+    required String taskId,
+    required String text,
+    required Settings settings,
+    required AlertTypes alertType,
+    required bool silent,
   }) async {
-    if (alertType == AlertTypes.alarm || alertType == AlertTypes.both) {
-      final alarmSettings = AlarmSettings(
-        id: alarmId,
-        dateTime: fireAt,
-        assetAudioPath: settings.alarmSound.path,
-        loopAudio: true,
-        vibrate: false,
-        warningNotificationOnKill: Platform.isIOS,
-        androidFullScreenIntent: false,
-        volumeSettings: VolumeSettings.fade(
-          volume: settings.alarmVolume,
-          fadeDuration: Duration(seconds: 5),
-          volumeEnforced: false,
-        ),
-        notificationSettings: NotificationSettings(
-          title: 'Sophie',
-          body: text,
-          stopButton: 'Stop the alarm',
-          icon: 'notification_icon',
-          iconColor: Color(0xff862778),
-        ),
-      );
+    final body = '${TimeUtils.formatHm(fireAt)} $text';
 
-      await Alarm.set(alarmSettings: alarmSettings);
+    if (alertType == AlertTypes.alarm || alertType == AlertTypes.both) {
+      if (!silent) {
+        final alarmSettings = AlarmSettings(
+          id: alarmId,
+          dateTime: fireAt,
+          assetAudioPath: settings.alarmSound.path,
+          loopAudio: true,
+          vibrate: false,
+          warningNotificationOnKill: Platform.isIOS,
+          androidFullScreenIntent: false,
+          volumeSettings: VolumeSettings.fade(
+            volume: settings.alarmVolume,
+            fadeDuration: Duration(seconds: 5),
+            volumeEnforced: false,
+          ),
+          notificationSettings: NotificationSettings(
+            title: 'Sophie',
+            body: body,
+            stopButton: 'Stop the alarm',
+            icon: 'notification_icon',
+            iconColor: Color(0xff862778),
+          ),
+        );
+
+        await Alarm.set(alarmSettings: alarmSettings);
+      }
     }
 
     if (alertType == AlertTypes.notification || alertType == AlertTypes.both) {
@@ -79,10 +85,11 @@ class Alerts {
           id: alarmId,
           channelKey: _actionsChannelKey,
           title: 'Sophie',
-          body: text,
+          body: body,
           payload: {'alarmId': '$alarmId', 'taskId': taskId},
           autoDismissible: false,
           wakeUpScreen: true,
+          category: NotificationCategory.Alarm,
           actionType: ActionType.DisabledAction,
         ),
         schedule: NotificationCalendar.fromDate(
@@ -101,9 +108,10 @@ class Alerts {
     return ScheduledNotification(
       id: alarmId,
       scheduledDateTime: fireAt,
-      body: text,
+      body: body,
       muted: alertType == AlertTypes.notification,
       taskId: taskId,
+      silent: silent,
     );
   }
 
@@ -136,7 +144,7 @@ class Alerts {
         channelKey: _actionsChannelKey,
         channelName: 'Task alarm actions',
         channelDescription: 'Actions for active task alarms',
-        importance: NotificationImportance.High,
+        importance: NotificationImportance.Max,
         playSound: false,
         enableVibration: false,
       ),
@@ -196,6 +204,7 @@ class Alerts {
         payload: action.payload,
         autoDismissible: false,
         wakeUpScreen: true,
+        category: NotificationCategory.Alarm,
         actionType: ActionType.DisabledAction,
       ),
       actionButtons: [

@@ -100,6 +100,7 @@ export const taskAlert = pgTable('task_alert', {
         .notNull()
         .references(() => task.id, { onDelete: 'cascade' }),
     alertAt: timestamp('alert_at', { withTimezone: true }),
+    silent: boolean('silent').notNull().default(false),
     timeBefore: time('time_before'),
 });
 

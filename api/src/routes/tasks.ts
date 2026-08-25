@@ -29,14 +29,16 @@ async function parseAlertsForm(body: any): Promise<TaskData | null> {
         ? body.collaboratorIds.filter((id: unknown) => typeof id === 'string')
         : [];
 
+    const silent = typeof body.silent === 'boolean' ? body.silent : false;
+
     const alerts: AlertInput[] = [];
     if (Array.isArray(body.alerts)) {
         for (const a of body.alerts) {
             if (a?.type === 'absolute' && typeof a.alertAt === 'string') {
                 const d = new Date(a.alertAt);
-                if (!isNaN(d.getTime())) alerts.push({ type: 'absolute', alertAt: d });
+                if (!isNaN(d.getTime())) alerts.push({ type: 'absolute', alertAt: d, silent });
             } else if (a?.type === 'relative' && typeof a.timeBefore === 'string') {
-                alerts.push({ type: 'relative', timeBefore: a.timeBefore });
+                alerts.push({ type: 'relative', timeBefore: a.timeBefore, silent });
             }
         }
     }

@@ -36,8 +36,8 @@ export type TaskData = {
 };
 
 export type AlertInput =
-    | { type: 'absolute'; alertAt: Date }
-    | { type: 'relative'; timeBefore: string };
+    | { type: 'absolute'; alertAt: Date, silent: boolean }
+    | { type: 'relative'; timeBefore: string, silent: boolean };
 
 export type UploadedFile = {
     id: string;

@@ -19,7 +19,9 @@ class MarkdownPager extends StatefulWidget {
 
 class _MarkdownPagerState extends State<MarkdownPager> {
   final _pageController = PageController();
+  final _dotsScrollController = ScrollController();
   final Map<int, double> _pageHeights = {};
+  final Map<int, GlobalKey> _dotKeys = {};
 
   int _currentPageIndex = 0;
   late double _currentPageHeight;
@@ -33,7 +35,21 @@ class _MarkdownPagerState extends State<MarkdownPager> {
   @override
   void dispose() {
     _pageController.dispose();
+    _dotsScrollController.dispose();
     super.dispose();
+  }
+
+  void _scrollActiveDotIntoView(int index) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final dotContext = _dotKeys[index]?.currentContext;
+      if (dotContext == null) return;
+      Scrollable.ensureVisible(
+        dotContext,
+        alignment: 0.5,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+      );
+    });
   }
 
   void _updateMeasuredPageHeight(int index, Size size) {
@@ -92,6 +108,7 @@ class _MarkdownPagerState extends State<MarkdownPager> {
                       _currentPageIndex = index;
                       _currentPageHeight = nextHeight;
                     });
+                    _scrollActiveDotIntoView(index);
                   }
                 },
                 itemBuilder: (context, index) {
@@ -106,35 +123,52 @@ class _MarkdownPagerState extends State<MarkdownPager> {
           ),
           if (widget.pages.length > 1) ...[
             const SizedBox(height: 12),
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 8,
-              children: List.generate(widget.pages.length, (index) {
-                final isActive = index == _currentPageIndex;
-                return InkWell(
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: () {
-                    _pageController.animateToPage(
-                      index,
-                      duration: const Duration(milliseconds: 220),
-                      curve: Curves.easeOut,
-                    );
-                  },
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
-                    width: isActive ? 18 : 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: isActive
-                          ? Theme.of(context).colorScheme.primary
-                          : Theme.of(
-                              context,
-                            ).colorScheme.onSurfaceVariant.withAlpha(110),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
+            SizedBox(
+              height: 24,
+              child: SingleChildScrollView(
+                controller: _dotsScrollController,
+                scrollDirection: Axis.horizontal,
+                child: Center(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: List.generate(widget.pages.length, (index) {
+                      final isActive = index == _currentPageIndex;
+                      return InkWell(
+                        key: _dotKeys.putIfAbsent(index, GlobalKey.new),
+                        customBorder: const CircleBorder(),
+                        onTap: () {
+                          _pageController.animateToPage(
+                            index,
+                            duration: const Duration(milliseconds: 220),
+                            curve: Curves.easeOut,
+                          );
+                        },
+                        child: SizedBox(
+                          // Enlarges the tappable area well beyond the dot itself.
+                          width: 24,
+                          height: 24,
+                          child: Center(
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 160),
+                              width: isActive ? 18 : 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: isActive
+                                    ? Theme.of(context).colorScheme.primary
+                                    : Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant
+                                          .withAlpha(110),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    }),
                   ),
-                );
-              }),
+                ),
+              ),
             ),
           ],
           const SizedBox(height: 8),

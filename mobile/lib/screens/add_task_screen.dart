@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:collection/collection.dart';
 import 'package:rrule_generator/rrule_generator.dart';
 import 'package:sophie/events/task_deleted_event.dart';
 import 'package:sophie/events/task_group_deleted_event.dart';
@@ -7,6 +8,7 @@ import 'package:sophie/main.dart';
 import 'package:sophie/models/alert.dart';
 import 'package:sophie/models/app_user.dart';
 import 'package:sophie/models/task.dart';
+import 'package:sophie/services/storage.dart';
 import 'package:sophie/services/task_events.dart';
 import 'package:sophie/services/user_service.dart';
 import 'package:sophie/dialogs/discard_dialog.dart';
@@ -56,7 +58,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
         _color != t.color ||
         t.collaborators.length != currentCollabIds.length ||
         !(currentCollabIds.containsAll(t.collaborators)) ||
-        _alerts.length != t.alerts.length;
+        !const ListEquality<Alert>().equals(_alerts, t.alerts);
   }
 
   @override
@@ -106,6 +108,9 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
       _dueAt = time == null
           ? DateTime(date.year, date.month, date.day)
           : DateTime(date.year, date.month, date.day, time.hour, time.minute);
+
+      final alertTemplate = Storage.getAlertTemplate();
+      _alerts.addAll(alertTemplate);
     });
   }
 
@@ -153,6 +158,37 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
 
   void _addRelativeAlert(Duration timeBefore) {
     setState(() => _alerts.add(Alert.relative(timeBefore)));
+  }
+
+  Future _saveAlertTemplate() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Save alert template'),
+        content: const Text(
+          'Save these alerts as your default template for new tasks?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Yes'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    await Storage.setAlertTemplate(_alerts.where((a) => a.isRelative).toList());
+
+    if (mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Alert template saved')));
+    }
   }
 
   Future _save() async {
@@ -269,6 +305,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
     (label: '15 min before', duration: Duration(minutes: 15)),
     (label: '30 min before', duration: Duration(minutes: 30)),
     (label: '1 h before', duration: Duration(hours: 1)),
+    (label: '2 h before', duration: Duration(hours: 2)),
   ];
 
   String _formatAlert(Alert alert) {
@@ -411,7 +448,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                         onPressed: () => setState(() {
                           _dueAt = null;
                           _rrule = '';
-                          _alerts.removeWhere((a) => a.timeBefore != null);
+                          _alerts.removeWhere((a) => a.isRelative);
                         }),
                       )
                     : null,
@@ -423,6 +460,11 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                   const Icon(Icons.notifications_outlined, size: 20),
                   const SizedBox(width: 12),
                   Text('Alerts', style: Theme.of(context).textTheme.titleSmall),
+                  IconButton(
+                    icon: const Icon(Icons.lock_outline, size: 18),
+                    tooltip: 'Save as template',
+                    onPressed: _saveAlertTemplate,
+                  ),
                   const Spacer(),
                   TextButton.icon(
                     onPressed: _addAlert,
@@ -437,15 +479,29 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                 return ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(
-                    alert.timeBefore != null
-                        ? Icons.timer_outlined
-                        : Icons.alarm,
+                    alert.isRelative ? Icons.timer_outlined : Icons.alarm,
                   ),
                   title: Text(_formatAlert(alert)),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.delete_outline),
-                    tooltip: 'Remove alert',
-                    onPressed: () => setState(() => _alerts.removeAt(index)),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: Icon(
+                          alert.silent ? Icons.volume_off : Icons.alarm,
+                        ),
+                        tooltip: alert.silent
+                            ? 'Unmute alert'
+                            : 'Silence alert',
+                        onPressed: () =>
+                            setState(() => alert.silent = !alert.silent),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete_outline),
+                        tooltip: 'Remove alert',
+                        onPressed: () =>
+                            setState(() => _alerts.removeAt(index)),
+                      ),
+                    ],
                   ),
                 );
               }),

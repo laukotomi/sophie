@@ -149,6 +149,7 @@ dashboard.get('/', async (c) => {
                         taskId: taskAlert.taskId,
                         alertAt: taskAlert.alertAt,
                         timeBefore: taskAlert.timeBefore,
+                        silent: taskAlert.silent,
                     })
                     .from(taskAlert)
                     .where(inArray(taskAlert.taskId, taskIds))
@@ -216,6 +217,7 @@ dashboard.get('/', async (c) => {
                 alerts: (alertsByTaskId.get(t.id) ?? []).map((a) => ({
                     alertAt: a.alertAt,
                     timeBefore: a.timeBefore,
+                    silent: a.silent,
                 })),
             }));
 

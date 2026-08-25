@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'package:collection/collection.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sophie/models/alert.dart';
 import 'package:sophie/models/dashboard_data.dart';
 import 'package:sophie/models/note_history_entry.dart';
 import 'package:sophie/models/pending_snooze.dart';
@@ -21,6 +23,7 @@ class Storage {
   static const String _offlineTaskEventsKey = 'offline_task_events';
   static const String _settingsKey = 'settings';
   static const String _noteBackupKey = 'note_backups';
+  static const String _alertTemplateKey = 'alert_template';
 
   static late SharedPreferences _prefs;
   static late EventStorage<NoteEvent> noteEvents;
@@ -59,6 +62,7 @@ class Storage {
     await _prefs.remove(_offlineTaskEventsKey);
     await _prefs.remove(_settingsKey);
     await _prefs.remove(_noteBackupKey);
+    await _prefs.remove(_alertTemplateKey);
   }
 
   static DashboardData? getDashboardData() {
@@ -114,6 +118,16 @@ class Storage {
   static List<ScheduledNotification> getTaskAlerts(String taskId) {
     final map = getTaskAlertsMap();
     return map[taskId] ?? [];
+  }
+
+  static ScheduledNotification? getScheduledNotification(
+    String taskId,
+    int alarmId,
+  ) {
+    final map = getTaskAlertsMap();
+    final alerts = map[taskId];
+    if (alerts == null) return null;
+    return alerts.firstWhereOrNull((e) => e.id == alarmId);
   }
 
   static Future setTaskAlerts(
@@ -281,5 +295,28 @@ class Storage {
         ? updated.sublist(updated.length - _maxNoteBackups)
         : updated;
     await _prefs.setString(_noteBackupKey, jsonEncode(map));
+  }
+
+  ////////////////////////////////////////////////////////////////////////////////
+  /// Alert template
+  ////////////////////////////////////////////////////////////////////////////////
+  static Future setAlertTemplate(List<Alert> alerts) async {
+    await _prefs.setString(
+      _alertTemplateKey,
+      jsonEncode(alerts.map((a) => a.toJson()).toList()),
+    );
+  }
+
+  static List<Alert> getAlertTemplate() {
+    final raw = _prefs.getString(_alertTemplateKey);
+    if (raw == null) return [];
+    try {
+      return (jsonDecode(raw) as List<dynamic>)
+          .cast<Map<String, dynamic>>()
+          .map(Alert.fromJson)
+          .toList();
+    } catch (_) {
+      return [];
+    }
   }
 }

@@ -64,7 +64,7 @@ class SnoozePickerScreen extends StatelessWidget {
 
   Future _setNewAlarm(BuildContext context, DateTime fireAt) async {
     if (!kIsWeb) {
-      await AlertNotifications.rescheduleAlarm(alarmId, taskId, fireAt, body);
+      await AlertNotifications.rescheduleAlarm(alarmId, taskId, fireAt);
     }
     await Storage.removeSnoozePending(alarmId);
     if (context.mounted) Navigator.of(context).pop();

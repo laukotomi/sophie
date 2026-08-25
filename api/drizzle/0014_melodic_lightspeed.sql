@@ -1,0 +1,1 @@
+ALTER TABLE "task_alert" ADD COLUMN "silent" boolean DEFAULT false NOT NULL;

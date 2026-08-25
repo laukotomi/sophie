@@ -78,7 +78,7 @@ class BackendTask {
       if (event.alerts.isNotEmpty)
         'alerts': event.alerts
             .map(
-              (a) => a.alertAt != null
+              (a) => a.isAbsolute
                   ? {
                       'type': 'absolute',
                       'alertAt': a.alertAt!.toUtc().toIso8601String(),

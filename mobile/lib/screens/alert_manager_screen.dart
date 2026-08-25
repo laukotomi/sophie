@@ -206,8 +206,10 @@ class _AlertManagerScreenState extends State<AlertManagerScreen> {
               children: _alerts.map((entry) {
                 return ListTile(
                   leading: Icon(
-                    entry.muted ? Icons.volume_off : Icons.alarm,
-                    color: entry.muted
+                    entry.muted || entry.silent
+                        ? Icons.volume_off
+                        : Icons.alarm,
+                    color: entry.muted || entry.silent
                         ? theme.colorScheme.onSurfaceVariant
                         : null,
                   ),
@@ -218,9 +220,9 @@ class _AlertManagerScreenState extends State<AlertManagerScreen> {
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (entry.muted)
+                      if (entry.muted || entry.silent)
                         Text(
-                          'muted',
+                          entry.muted ? 'muted' : 'silent',
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
