@@ -1,4 +1,4 @@
-name: Deploy api
+name: Deploy Debian package
 
 on:
   workflow_dispatch:

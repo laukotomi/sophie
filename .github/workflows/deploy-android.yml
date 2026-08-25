@@ -1,4 +1,4 @@
-name: Deploy to apk file
+name: Deploy Android
 
 on:
   workflow_dispatch:
