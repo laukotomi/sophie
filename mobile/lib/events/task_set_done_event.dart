@@ -56,12 +56,7 @@ class TaskSetDoneEvent extends TaskEvent {
       if (doneAt != null) {
         await AlertNotifications.cancelForTask(task.id);
       } else {
-        await AlertNotifications.scheduleAlertsForTask(
-          task.id,
-          task.dueAt,
-          task.alerts,
-          task.text,
-        );
+        await AlertNotifications.scheduleAlertsForTask(task);
       }
     }
 
@@ -84,6 +79,7 @@ class TaskSetDoneEvent extends TaskEvent {
             rrule: task.rrule,
             text: task.text,
             recurringGroupId: task.recurringGroupId,
+            useDoneAtForRecurring: task.useDoneAtForRecurring,
             taskId: null,
           );
           await nextTaskEvent!.apply(tasks, setState);
@@ -101,13 +97,21 @@ class TaskSetDoneEvent extends TaskEvent {
   DateTime? getNextDueAt(Task task) {
     final rrule = RecurrenceRule.fromString(task.rrule!);
 
-    final startFakeUtc = DateTime.utc(
-      task.dueAt!.year,
-      task.dueAt!.month,
-      task.dueAt!.day,
-      task.dueAt!.hour,
-      task.dueAt!.minute,
-    );
+    final startFakeUtc = !task.useDoneAtForRecurring
+        ? DateTime.utc(
+            task.dueAt!.year,
+            task.dueAt!.month,
+            task.dueAt!.day,
+            task.dueAt!.hour,
+            task.dueAt!.minute,
+          )
+        : DateTime.utc(
+            doneAt!.year,
+            doneAt!.month,
+            doneAt!.day,
+            doneAt!.hour,
+            doneAt!.minute,
+          );
 
     final nextDueAtUtc = rrule
         .getInstances(start: startFakeUtc, after: startFakeUtc)

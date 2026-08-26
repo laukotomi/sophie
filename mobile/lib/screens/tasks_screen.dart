@@ -10,6 +10,7 @@ import 'package:sophie/events/app_offline_mode_changed_event.dart';
 import 'package:sophie/events/app_sync_event.dart';
 import 'package:sophie/events/task_sync_event.dart';
 import 'package:sophie/models/task.dart';
+import 'package:sophie/services/alert_notifications.dart';
 import 'package:sophie/services/app_events.dart';
 import 'package:sophie/screens/add_task_screen.dart';
 import 'package:sophie/screens/alert_manager_screen.dart';
@@ -65,6 +66,7 @@ class _TasksScreenState extends State<TasksScreen> {
 
             if (event.data != null) {
               if (ListUtils.syncLists(widget.tasks, event.data!.tasks)) {
+                AlertNotifications.refreshNotifications(event.data!.tasks);
                 _pushTasksToWidget();
               }
             }

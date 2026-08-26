@@ -30,6 +30,7 @@ async function parseAlertsForm(body: any): Promise<TaskData | null> {
         : [];
 
     const silent = typeof body.silent === 'boolean' ? body.silent : false;
+    const useDoneAtForRecurring = typeof body.useDoneAtForRecurring === 'boolean' ? body.useDoneAtForRecurring : false;
 
     const alerts: AlertInput[] = [];
     if (Array.isArray(body.alerts)) {
@@ -55,6 +56,7 @@ async function parseAlertsForm(body: any): Promise<TaskData | null> {
         alerts,
         dueAt: body.dueAt,
         recurringGroupId,
+        useDoneAtForRecurring,
         timestamp: isNaN(timestamp.getTime()) ? new Date() : timestamp
     };
 }

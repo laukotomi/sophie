@@ -70,6 +70,7 @@ export const task = pgTable('task', {
         .references(() => user.id, { onDelete: 'cascade' }),
     text: text('text').notNull(),
     rrule: text('rrule'),
+    useDoneAtForRecurring: boolean('use_done_at_for_recurring').notNull().default(false),
     color: text('color'),
     dueAt: timestamp('due_at', { mode: 'string' }),
     doneAt: timestamp('done_at', { withTimezone: true }),

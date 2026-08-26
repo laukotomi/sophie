@@ -81,16 +81,19 @@ class BackendTask {
               (a) => a.isAbsolute
                   ? {
                       'type': 'absolute',
+                      'silent': a.silent,
                       'alertAt': a.alertAt!.toUtc().toIso8601String(),
                     }
                   : {
                       'type': 'relative',
+                      'silent': a.silent,
                       'timeBefore': TimeUtils.durationToTime(a.timeBefore!),
                     },
             )
             .toList(),
       if (event.recurringGroupId != null)
         'recurringGroupId': event.recurringGroupId,
+      'useDoneAtForRecurring': event.useDoneAtForRecurring,
       'timestamp': event.createdAt.toUtc().toIso8601String(),
     });
 

@@ -1,0 +1,1 @@
+ALTER TABLE "task" ADD COLUMN "use_done_at_for_recurring" boolean DEFAULT false NOT NULL;

@@ -12,7 +12,6 @@ import 'package:sophie/screens/snooze_picker_screen.dart';
 import 'package:sophie/services/alert_notifications.dart';
 import 'package:sophie/services/storage.dart';
 import 'package:sophie/services/task_events.dart';
-import 'package:sophie/utils/time_utils.dart';
 
 enum AlertTypes { alarm, notification, both }
 
@@ -49,8 +48,6 @@ class Alerts {
     required AlertTypes alertType,
     required bool silent,
   }) async {
-    final body = '${TimeUtils.formatHm(fireAt)} $text';
-
     if (alertType == AlertTypes.alarm || alertType == AlertTypes.both) {
       if (!silent) {
         final alarmSettings = AlarmSettings(
@@ -68,7 +65,7 @@ class Alerts {
           ),
           notificationSettings: NotificationSettings(
             title: 'Sophie',
-            body: body,
+            body: text,
             stopButton: 'Stop the alarm',
             icon: 'notification_icon',
             iconColor: Color(0xff862778),
@@ -85,7 +82,7 @@ class Alerts {
           id: alarmId,
           channelKey: _actionsChannelKey,
           title: 'Sophie',
-          body: body,
+          body: text,
           payload: {'alarmId': '$alarmId', 'taskId': taskId},
           autoDismissible: false,
           wakeUpScreen: true,
@@ -108,7 +105,7 @@ class Alerts {
     return ScheduledNotification(
       id: alarmId,
       scheduledDateTime: fireAt,
-      body: body,
+      body: text,
       muted: alertType == AlertTypes.notification,
       taskId: taskId,
       silent: silent,

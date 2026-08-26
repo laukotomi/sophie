@@ -20,6 +20,7 @@ class MarkdownPager extends StatefulWidget {
 class _MarkdownPagerState extends State<MarkdownPager> {
   final _pageController = PageController();
   final _dotsScrollController = ScrollController();
+  final _dotsViewportKey = GlobalKey();
   final Map<int, double> _pageHeights = {};
   final Map<int, GlobalKey> _dotKeys = {};
 
@@ -41,11 +42,30 @@ class _MarkdownPagerState extends State<MarkdownPager> {
 
   void _scrollActiveDotIntoView(int index) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final dotContext = _dotKeys[index]?.currentContext;
-      if (dotContext == null) return;
-      Scrollable.ensureVisible(
-        dotContext,
-        alignment: 0.5,
+      if (!_dotsScrollController.hasClients) return;
+
+      final dotBox =
+          _dotKeys[index]?.currentContext?.findRenderObject() as RenderBox?;
+      final viewportBox =
+          _dotsViewportKey.currentContext?.findRenderObject() as RenderBox?;
+      if (dotBox == null || viewportBox == null) return;
+
+      final currentOffset = _dotsScrollController.offset;
+      final viewportWidth = viewportBox.size.width;
+      final dotLeft = dotBox
+          .localToGlobal(Offset.zero, ancestor: viewportBox)
+          .dx;
+      final dotCenter = dotLeft + dotBox.size.width / 2;
+
+      final targetOffset = (currentOffset + dotCenter - viewportWidth / 2)
+          .clamp(
+            _dotsScrollController.position.minScrollExtent,
+            _dotsScrollController.position.maxScrollExtent,
+          )
+          .toDouble();
+
+      _dotsScrollController.animateTo(
+        targetOffset,
         duration: const Duration(milliseconds: 200),
         curve: Curves.easeOut,
       );
@@ -89,6 +109,7 @@ class _MarkdownPagerState extends State<MarkdownPager> {
             ),
           ),
           AnimatedSize(
+            alignment: Alignment.topCenter,
             duration: const Duration(milliseconds: 200),
             curve: Curves.easeOut,
             child: SizedBox(
@@ -124,6 +145,7 @@ class _MarkdownPagerState extends State<MarkdownPager> {
           if (widget.pages.length > 1) ...[
             const SizedBox(height: 12),
             SizedBox(
+              key: _dotsViewportKey,
               height: 24,
               child: SingleChildScrollView(
                 controller: _dotsScrollController,

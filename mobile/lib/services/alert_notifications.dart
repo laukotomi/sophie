@@ -6,17 +6,17 @@ import 'package:sophie/models/settings.dart';
 import 'package:sophie/models/task.dart';
 import 'package:sophie/services/alerts.dart';
 import 'package:sophie/services/storage.dart';
+import 'package:sophie/utils/time_utils.dart';
 
 class AlertNotifications {
   static Future<List<ScheduledNotification>> scheduleAlertsForTask(
-    String taskId,
-    DateTime? taskDueAt,
-    List<Alert> alerts,
-    String text, {
+    Task task, {
     Map<int, DateTime>? rescheduledAlarms,
     bool save = true,
   }) async {
-    await cancelForTask(taskId, save: false);
+    await cancelForTask(task.id, save: false);
+
+    final alerts = task.isOwner ? task.alerts : _getSharedTaskAlerts(task);
 
     List<ScheduledNotification> notifications = [];
     final now = DateTime.now();
@@ -25,18 +25,21 @@ class AlertNotifications {
 
     for (var i = 0; i < alerts.length; i++) {
       final alert = alerts[i];
-      final alarmId = _notifId(taskId, i);
+      final alarmId = _notifId(task.id, i);
 
       final rescheduledAt = rescheduledAlarms?[alarmId];
-      final fireAt = rescheduledAt ?? _resolveFireAt(alert, taskDueAt);
+      final fireAt = rescheduledAt ?? _resolveFireAt(alert, task.dueAt);
       if (fireAt == null || !fireAt.isAfter(now)) continue;
 
       final muted = mutedUntil != null && !fireAt.isAfter(mutedUntil);
+      final text = task.dueAt != null
+          ? '${TimeUtils.formatHm(task.dueAt!)} ${task.text}'
+          : task.text;
 
       final notification = await Alerts.setAlarmAt(
         alarmId: alarmId,
         fireAt: fireAt,
-        taskId: taskId,
+        taskId: task.id,
         text: text,
         settings: settings,
         alertType: muted ? AlertTypes.notification : AlertTypes.both,
@@ -48,7 +51,7 @@ class AlertNotifications {
     }
 
     if (notifications.isNotEmpty && save) {
-      await Storage.setTaskAlerts(taskId, notifications);
+      await Storage.setTaskAlerts(task.id, notifications);
     }
 
     return notifications;
@@ -101,10 +104,7 @@ class AlertNotifications {
       (t) => t.doneAt == null && t.alerts.isNotEmpty,
     )) {
       final notifications = await scheduleAlertsForTask(
-        task.id,
-        task.dueAt,
-        task.alerts,
-        task.text,
+        task,
         rescheduledAlarms: rescheduledAlarms,
         save: false,
       );
@@ -170,6 +170,10 @@ class AlertNotifications {
     if (updated.isNotEmpty) {
       await Storage.updateTaskAlerts(updated);
     }
+  }
+
+  static List<Alert> _getSharedTaskAlerts(Task task) {
+    return [Alert.relative(const Duration(minutes: 30), silent: true)];
   }
 
   /// Resolves the absolute fire time from an alert definition.

@@ -21,6 +21,7 @@ class TaskSavedEvent extends TaskEvent {
   final String? color;
   final List<String> collaboratorIds;
   final List<Alert> alerts;
+  final bool useDoneAtForRecurring;
 
   TaskSavedEvent({
     required String? taskId,
@@ -30,6 +31,7 @@ class TaskSavedEvent extends TaskEvent {
     required this.color,
     required this.collaboratorIds,
     required this.alerts,
+    required this.useDoneAtForRecurring,
     String? recurringGroupId,
     bool? isNew,
   }) {
@@ -56,6 +58,7 @@ class TaskSavedEvent extends TaskEvent {
       'alerts': alerts.map((a) => a.toJson()).toList(),
       'isNew': isNew,
       'recurringGroupId': recurringGroupId,
+      'useDoneAtForRecurring': useDoneAtForRecurring,
     };
   }
 
@@ -74,55 +77,55 @@ class TaskSavedEvent extends TaskEvent {
           .toList(),
       isNew: m['isNew'] as bool,
       recurringGroupId: m['recurringGroupId'] as String?,
+      useDoneAtForRecurring: m['useDoneAtForRecurring'] as bool? ?? false,
     );
   }
 
   @override
   Future onApply(List<Task> tasks, Function setState) async {
+    Task? task;
+
     if (!isNew) {
-      final task = tasks.firstWhereOrNull((t) => t.id == taskId);
+      task = tasks.firstWhereOrNull((t) => t.id == taskId);
       if (task == null) {
         return;
       }
 
       setState(() {
-        task
+        task!
           ..alerts = alerts
           ..collaborators = collaboratorIds
           ..color = color
           ..dueAt = dueAt
           ..rrule = rrule
           ..text = text
-          ..recurringGroupId = recurringGroupId;
+          ..recurringGroupId = recurringGroupId
+          ..useDoneAtForRecurring = useDoneAtForRecurring;
       });
     } else {
       setState(() {
-        tasks.add(
-          Task(
-            id: taskId,
-            text: text,
-            rrule: rrule,
-            color: color,
-            dueAt: dueAt,
-            doneAt: null,
-            createdAt: DateTime.now(),
-            updatedAt: DateTime.now(),
-            isOwner: true,
-            collaborators: collaboratorIds,
-            alerts: alerts,
-            recurringGroupId: recurringGroupId,
-          ),
+        task = Task(
+          id: taskId,
+          text: text,
+          rrule: rrule,
+          color: color,
+          dueAt: dueAt,
+          doneAt: null,
+          createdAt: DateTime.now(),
+          updatedAt: DateTime.now(),
+          isOwner: true,
+          collaborators: collaboratorIds,
+          alerts: alerts,
+          recurringGroupId: recurringGroupId,
+          useDoneAtForRecurring: useDoneAtForRecurring,
         );
+
+        tasks.add(task!);
       });
     }
 
     if (!kIsWeb) {
-      await AlertNotifications.scheduleAlertsForTask(
-        taskId,
-        dueAt,
-        alerts,
-        text,
-      );
+      await AlertNotifications.scheduleAlertsForTask(task!);
     }
 
     setState(() {

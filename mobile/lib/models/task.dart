@@ -11,6 +11,7 @@ class Task extends BaseEntity {
   List<String> collaborators;
   List<Alert> alerts;
   String? recurringGroupId;
+  bool useDoneAtForRecurring;
 
   Task({
     required super.id,
@@ -25,6 +26,7 @@ class Task extends BaseEntity {
     required this.collaborators,
     required this.alerts,
     required this.recurringGroupId,
+    required this.useDoneAtForRecurring,
   });
 
   factory Task.fromJson(Map<String, dynamic> json) {
@@ -51,6 +53,7 @@ class Task extends BaseEntity {
           .map((a) => Alert.fromJson(a as Map<String, dynamic>))
           .toList(),
       recurringGroupId: json['recurringGroupId'] as String?,
+      useDoneAtForRecurring: json['useDoneAtForRecurring'] as bool? ?? false,
     );
   }
 
@@ -66,5 +69,6 @@ class Task extends BaseEntity {
     'collaborators': collaborators,
     'alerts': alerts.map((a) => a.toJson()).toList(),
     'recurringGroupId': recurringGroupId,
+    'useDoneAtForRecurring': useDoneAtForRecurring,
   };
 }

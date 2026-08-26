@@ -36,6 +36,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
   late final List<Alert> _alerts;
   late final List<AppUser> _collaborators;
   String? _color;
+  late bool _useDoneAtForRecurring;
 
   bool _saving = false;
   bool _deleting = false;
@@ -49,12 +50,14 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
           _dueAt != null ||
           _rrule.isNotEmpty ||
           _alerts.isNotEmpty ||
-          _collaborators.isNotEmpty;
+          _collaborators.isNotEmpty ||
+          _useDoneAtForRecurring;
     }
     final currentCollabIds = _collaborators.map((u) => u.id).toSet();
     return _textController.text.trim() != t.text.trim() ||
         _dueAt != t.dueAt ||
         _rrule != (t.rrule ?? '') ||
+        _useDoneAtForRecurring != t.useDoneAtForRecurring ||
         _color != t.color ||
         t.collaborators.length != currentCollabIds.length ||
         !(currentCollabIds.containsAll(t.collaborators)) ||
@@ -70,6 +73,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
     _rrule = t?.rrule ?? '';
     _color = t?.color;
     _alerts = t?.alerts ?? [];
+    _useDoneAtForRecurring = t?.useDoneAtForRecurring ?? false;
 
     // Pre-populate collaborators from existing task
     _collaborators = t == null
@@ -204,6 +208,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
         color: _color,
         dueAt: _dueAt,
         rrule: _rrule.isNotEmpty ? _rrule : null,
+        useDoneAtForRecurring: _useDoneAtForRecurring,
       );
 
       await TaskEventBus.instance.emit(event);
@@ -579,41 +584,21 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                   child: RRuleGenerator(
                     key: ValueKey(_dueAt),
                     initialDate: _dueAt,
-                    config: RRuleGeneratorConfig(
-                      headerStyle: const RRuleHeaderStyle(
-                        textStyle: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.blue,
-                        ),
-                      ),
-                      switchStyle: RRuleSwitchStyle(
-                        isCupertinoStyle: true,
-                        activeTrackColor: Colors.blue,
-                        inactiveTrackColor: Colors.grey,
-                      ),
-                      datePickerStyle: RRuleDatePickerStyle(
-                        datePickerButtonStyle: ButtonStyle(
-                          shape: WidgetStateProperty.all(
-                            RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                          ),
-                          side: WidgetStateProperty.all(
-                            BorderSide(color: Colors.blue, width: 1),
-                          ),
-                        ),
-                        datePickerTextStyle: TextStyle(
-                          fontSize: 13,
-                          color: Colors.blue,
-                        ),
-                      ),
-                      divider: Divider(thickness: 0.5, color: Colors.blue),
-                    ),
                     initialRRule: _rrule,
                     withExcludeDates: true,
                     onChange: (rrule) => _rrule = rrule,
                   ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                value: _useDoneAtForRecurring,
+                onChanged: (value) =>
+                    setState(() => _useDoneAtForRecurring = value),
+                title: const Text('Use done time for recurring tasks'),
+                subtitle: const Text(
+                  'When enabled, the next due date is calculated from when the task is marked done instead of the previous due date.',
                 ),
               ),
             ],

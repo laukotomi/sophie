@@ -47,7 +47,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   bool _usingCache = false;
   StreamSubscription? _navEventSub;
   AppEventSubscription? _appEventSub;
-  DateTime? _lastCheckForChanges;
 
   @override
   void initState() {
@@ -81,12 +80,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       if (widget.offlineMode) return;
 
-      if (!_usingCache &&
-          (_lastCheckForChanges == null ||
-              DateTime.now().difference(_lastCheckForChanges!) >
-                  const Duration(minutes: 1))) {
+      if (!_usingCache) {
         try {
-          _lastCheckForChanges = DateTime.now();
           await AppEventBus.instance.emit(AppCheckForChangesEvent.start());
           final data = await getIt<BackendClient>().getDashboardData();
           await Storage.saveDashboardData(data);

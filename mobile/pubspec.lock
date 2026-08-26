@@ -592,11 +592,10 @@ packages:
   rrule_generator:
     dependency: "direct main"
     description:
-      name: rrule_generator
-      sha256: bddb5b14e97d0b0cf1ec1cbaad1640e4a3c6370ff00493282067116daea71678
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.10.1+2"
+      path: "packages/rrule_generator"
+      relative: true
+    source: path
+    version: "0.10.1+1"
   rxdart:
     dependency: transitive
     description:
