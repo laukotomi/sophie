@@ -29,7 +29,6 @@ async function parseAlertsForm(body: any): Promise<TaskData | null> {
         ? body.collaboratorIds.filter((id: unknown) => typeof id === 'string')
         : [];
 
-    const silent = typeof body.silent === 'boolean' ? body.silent : false;
     const useDoneAtForRecurring = typeof body.useDoneAtForRecurring === 'boolean' ? body.useDoneAtForRecurring : false;
 
     const alerts: AlertInput[] = [];
@@ -37,9 +36,9 @@ async function parseAlertsForm(body: any): Promise<TaskData | null> {
         for (const a of body.alerts) {
             if (a?.type === 'absolute' && typeof a.alertAt === 'string') {
                 const d = new Date(a.alertAt);
-                if (!isNaN(d.getTime())) alerts.push({ type: 'absolute', alertAt: d, silent });
+                if (!isNaN(d.getTime())) alerts.push({ type: 'absolute', alertAt: d, silent: a.silent });
             } else if (a?.type === 'relative' && typeof a.timeBefore === 'string') {
-                alerts.push({ type: 'relative', timeBefore: a.timeBefore, silent });
+                alerts.push({ type: 'relative', timeBefore: a.timeBefore, silent: a.silent });
             }
         }
     }
