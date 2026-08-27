@@ -91,6 +91,8 @@ export const taskCollaborator = pgTable('task_collaborator', {
     uniqueIndex('task_collaborator_user_id_task_id_idx').on(t.userId, t.taskId),
 ]);
 
+export const alertType = pgEnum('alert_type', ['alarm', 'gentle', 'silent']);
+
 // An alert can be either:
 //   alertAt   — fire at an absolute date+time
 //   timeBefore — fire X hours and Y minutes before the task's dueAt (stored as HH:MM:SS)
@@ -101,7 +103,7 @@ export const taskAlert = pgTable('task_alert', {
         .notNull()
         .references(() => task.id, { onDelete: 'cascade' }),
     alertAt: timestamp('alert_at', { withTimezone: true }),
-    silent: boolean('silent').notNull().default(false),
+    type: alertType('type').notNull().default('alarm'),
     timeBefore: time('time_before'),
 });
 

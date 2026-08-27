@@ -7,6 +7,7 @@ import 'package:sophie/events/note_saved_event.dart';
 import 'package:sophie/main.dart';
 import 'package:sophie/models/app_user.dart';
 import 'package:sophie/models/note.dart';
+import 'package:sophie/models/note_collaborator.dart';
 import 'package:sophie/models/note_file.dart';
 import 'package:sophie/models/note_history_entry.dart';
 import 'package:sophie/services/backend_note.dart';
@@ -48,7 +49,7 @@ class _AddNoteScreenState extends State<AddNoteScreen>
   late final TextEditingController _textController;
 
   // Each entry is (user, right)
-  late final List<(AppUser, String)> _collaborators;
+  late final List<(AppUser, CollaboratorRight)> _collaborators;
   final List<PlatformFile> _pickedFiles = [];
   late final List<NoteFile> _existingFiles;
 
@@ -92,7 +93,7 @@ class _AddNoteScreenState extends State<AddNoteScreen>
               if (user == null) return null;
               return (user, c.right);
             })
-            .whereType<(AppUser, String)>()
+            .whereType<(AppUser, CollaboratorRight)>()
             .toList() ??
         [];
     _textController = MarkdownTextController(
@@ -171,7 +172,7 @@ class _AddNoteScreenState extends State<AddNoteScreen>
       return;
     }
 
-    final result = await Navigator.of(context).push<(AppUser, String)>(
+    final result = await Navigator.of(context).push<(AppUser, CollaboratorRight)>(
       MaterialPageRoute(
         builder: (_) => AddCollaboratorScreen(users: available),
       ),
@@ -312,7 +313,7 @@ class _AddNoteScreenState extends State<AddNoteScreen>
 
     try {
       if (_isEditing && widget.offlineMode) {
-        Storage.saveNoteBackup(
+        await Storage.saveNoteBackup(
           widget.existingNote!.id,
           widget.existingNote!.text,
         );
@@ -518,7 +519,9 @@ class _AddNoteScreenState extends State<AddNoteScreen>
                       ..._collaborators.map(
                         (c) => Chip(
                           avatar: Icon(
-                            c.$2 == 'edit' ? Icons.edit : Icons.visibility,
+                              c.$2 == CollaboratorRight.edit
+                                ? Icons.edit
+                                : Icons.visibility,
                             size: 16,
                           ),
                           label: Text(c.$1.name),

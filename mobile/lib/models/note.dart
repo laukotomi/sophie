@@ -7,7 +7,7 @@ class Note extends BaseEntity {
   String? color;
   bool dontFold;
   bool todoList;
-  final String right;
+  final CollaboratorRight right;
   final bool isOwner;
   final String ownerId;
   int? position;
@@ -42,7 +42,7 @@ class Note extends BaseEntity {
       todoList: json['todoList'] as bool? ?? false,
       createdAt: baseFields.createdAt,
       updatedAt: baseFields.updatedAt,
-      right: json['right'] as String,
+      right: CollaboratorRight.fromJson(json['right'] as String),
       isOwner: json['isOwner'] as bool,
       ownerId: json['ownerId'] as String,
       position: json['position'] as int?,
@@ -62,7 +62,7 @@ class Note extends BaseEntity {
     'color': color,
     'dontFold': dontFold,
     'todoList': todoList,
-    'right': right,
+    'right': right.toJson(),
     'isOwner': isOwner,
     'ownerId': ownerId,
     'position': position,

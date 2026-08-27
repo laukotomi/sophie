@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:sophie/models/app_user.dart';
+import 'package:sophie/models/note_collaborator.dart';
 
 class AddCollaboratorScreen extends StatefulWidget {
   final List<AppUser> users;
@@ -13,7 +14,7 @@ class AddCollaboratorScreen extends StatefulWidget {
 class _AddCollaboratorScreenState extends State<AddCollaboratorScreen> {
   final _formKey = GlobalKey<FormState>();
   AppUser? _selectedUser;
-  String _right = 'view';
+  CollaboratorRight _right = CollaboratorRight.view;
 
   void _confirm() {
     if (!_formKey.currentState!.validate()) return;
@@ -55,15 +56,15 @@ class _AddCollaboratorScreenState extends State<AddCollaboratorScreen> {
               const SizedBox(height: 24),
               Text('Rights', style: Theme.of(context).textTheme.labelLarge),
               const SizedBox(height: 8),
-              SegmentedButton<String>(
+              SegmentedButton<CollaboratorRight>(
                 segments: const [
                   ButtonSegment(
-                    value: 'view',
+                    value: CollaboratorRight.view,
                     label: Text('View'),
                     icon: Icon(Icons.visibility),
                   ),
                   ButtonSegment(
-                    value: 'edit',
+                    value: CollaboratorRight.edit,
                     label: Text('Edit'),
                     icon: Icon(Icons.edit),
                   ),

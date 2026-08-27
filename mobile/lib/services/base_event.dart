@@ -60,7 +60,7 @@ abstract class BaseEventBus<T extends BaseEvent> {
 
   Future emit(T event) async {
     if (handlers.isEmpty) {
-      eventStorage.addOrUpdateEvent(event);
+      await eventStorage.addOrUpdateEvent(event);
     } else {
       await Future.wait(handlers.map((h) => h(event)));
     }

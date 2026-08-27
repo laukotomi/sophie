@@ -13,6 +13,7 @@ import 'package:sophie/services/task_events.dart';
 import 'package:sophie/services/user_service.dart';
 import 'package:sophie/dialogs/discard_dialog.dart';
 import 'package:sophie/dialogs/task_settings_dialog.dart';
+import 'package:sophie/utils/task_utils.dart';
 
 class AddTaskScreen extends StatefulWidget {
   // When non-null the screen is in edit mode
@@ -154,14 +155,14 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
         }
         return;
       }
-      setState(() => _alerts.add(Alert.relative(diff)));
+      setState(() => _alerts.add(Alert.relative(diff, AlertType.alarm)));
     } else {
-      setState(() => _alerts.add(Alert.absolute(picked)));
+      setState(() => _alerts.add(Alert.absolute(picked, AlertType.alarm)));
     }
   }
 
   void _addRelativeAlert(Duration timeBefore) {
-    setState(() => _alerts.add(Alert.relative(timeBefore)));
+    setState(() => _alerts.add(Alert.relative(timeBefore, AlertType.alarm)));
   }
 
   Future _saveAlertTemplate() async {
@@ -324,6 +325,12 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
     }
     return _formatDateTime(alert.alertAt!);
   }
+
+  String _alertTypeLabel(AlertType type) => switch (type) {
+    AlertType.alarm => 'Alarm',
+    AlertType.gentle => 'Gentle',
+    AlertType.silent => 'Silent',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -490,15 +497,25 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      IconButton(
-                        icon: Icon(
-                          alert.silent ? Icons.volume_off : Icons.alarm,
-                        ),
-                        tooltip: alert.silent
-                            ? 'Unmute alert'
-                            : 'Silence alert',
-                        onPressed: () =>
-                            setState(() => alert.silent = !alert.silent),
+                      PopupMenuButton<AlertType>(
+                        icon: Icon(TaskUtils.getAlertTypeIcon(alert.type)),
+                        tooltip: 'Alert type: ${_alertTypeLabel(alert.type)}',
+                        onSelected: (type) => setState(() => alert.type = type),
+                        itemBuilder: (_) => AlertType.values
+                            .map(
+                              (type) => PopupMenuItem<AlertType>(
+                                value: type,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(TaskUtils.getAlertTypeIcon(type)),
+                                    const SizedBox(width: 12),
+                                    Text(_alertTypeLabel(type)),
+                                  ],
+                                ),
+                              ),
+                            )
+                            .toList(),
                       ),
                       IconButton(
                         icon: const Icon(Icons.delete_outline),

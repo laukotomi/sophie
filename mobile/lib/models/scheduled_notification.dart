@@ -1,9 +1,11 @@
+import 'package:sophie/models/alert.dart';
+
 class ScheduledNotification {
   final int id;
   final String body;
   final DateTime scheduledDateTime;
   final String taskId;
-  final bool silent;
+  late final AlertType alertType;
   bool muted;
   bool rescheduled = false;
 
@@ -13,7 +15,6 @@ class ScheduledNotification {
     required this.scheduledDateTime,
     required this.muted,
     required this.taskId,
-    required this.silent,
     this.rescheduled = false,
   });
 
@@ -24,9 +25,8 @@ class ScheduledNotification {
         scheduledDateTime: DateTime.parse(m['scheduledDateTime'] as String),
         muted: m['muted'] as bool,
         taskId: m['taskId'] as String,
-        silent: m['silent'] as bool,
         rescheduled: m['rescheduled'] as bool,
-      );
+      )..alertType = AlertType.fromJson(m['alertType'] as String);
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -34,7 +34,7 @@ class ScheduledNotification {
     'scheduledDateTime': scheduledDateTime.toIso8601String(),
     'muted': muted,
     'taskId': taskId,
-    'silent': silent,
+    'alertType': alertType.toJson(),
     'rescheduled': rescheduled,
   };
 }

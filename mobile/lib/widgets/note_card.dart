@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:sophie/main.dart';
 import 'package:sophie/models/note.dart';
+import 'package:sophie/models/note_collaborator.dart';
 import 'package:sophie/screens/add_note_screen.dart';
 import 'package:sophie/services/backend_note.dart';
 import 'package:sophie/widgets/collapsible_body.dart';
@@ -95,7 +96,8 @@ class _NoteCardState extends State<NoteCard> {
       return;
     }
 
-    final canEdit = widget.note.isOwner || widget.note.right == 'edit';
+    final canEdit =
+        widget.note.isOwner || widget.note.right == CollaboratorRight.edit;
     if (!canEdit) return;
 
     final renderBox = _cardKey.currentContext?.findRenderObject() as RenderBox?;
@@ -255,7 +257,8 @@ class _NoteCardState extends State<NoteCard> {
     final theme = Theme.of(context);
     final updatedAt = _formatDate(widget.note.updatedAt);
 
-    final canEdit = widget.note.isOwner || widget.note.right == 'edit';
+    final canEdit =
+        widget.note.isOwner || widget.note.right == CollaboratorRight.edit;
 
     return OverlayPortal(
       controller: _overlayController,
@@ -307,10 +310,10 @@ class _NoteCardState extends State<NoteCard> {
                         )
                       else
                         NoteChip(
-                          icon: widget.note.right == 'edit'
+                          icon: widget.note.right == CollaboratorRight.edit
                               ? Icons.edit
                               : Icons.visibility,
-                          label: widget.note.right == 'edit'
+                          label: widget.note.right == CollaboratorRight.edit
                               ? 'Can edit'
                               : 'View only',
                           color: theme.colorScheme.secondaryContainer,

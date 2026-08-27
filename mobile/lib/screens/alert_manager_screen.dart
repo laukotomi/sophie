@@ -1,10 +1,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:sophie/models/alert.dart';
 import 'package:sophie/models/scheduled_notification.dart';
 import 'package:sophie/screens/snooze_picker_screen.dart';
 import 'package:sophie/services/alert_notifications.dart';
 import 'package:sophie/services/storage.dart';
+import 'package:sophie/utils/task_utils.dart';
 
 class AlertManagerScreen extends StatefulWidget {
   const AlertManagerScreen({super.key});
@@ -205,14 +207,7 @@ class _AlertManagerScreenState extends State<AlertManagerScreen> {
             Column(
               children: _alerts.map((entry) {
                 return ListTile(
-                  leading: Icon(
-                    entry.muted || entry.silent
-                        ? Icons.volume_off
-                        : Icons.alarm,
-                    color: entry.muted || entry.silent
-                        ? theme.colorScheme.onSurfaceVariant
-                        : null,
-                  ),
+                  leading: Icon(TaskUtils.getAlertTypeIcon(entry.alertType)),
                   title: Text(entry.body),
                   subtitle: Text(
                     DateFormat('MMM d, HH:mm').format(entry.scheduledDateTime),
@@ -220,9 +215,9 @@ class _AlertManagerScreenState extends State<AlertManagerScreen> {
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (entry.muted || entry.silent)
+                      if (entry.muted)
                         Text(
-                          entry.muted ? 'muted' : 'silent',
+                          'muted',
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),

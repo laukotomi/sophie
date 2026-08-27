@@ -17,7 +17,7 @@ class NoteSavedEvent extends NoteEvent {
   late final String noteId;
   bool skipConflictCheck = false;
   final String text;
-  final List<({String userId, String right})> collaborators;
+  final List<({String userId, CollaboratorRight right})> collaborators;
   final int? fixedPosition;
   final String? color;
   final bool dontFold;
@@ -50,7 +50,7 @@ class NoteSavedEvent extends NoteEvent {
     'noteId': noteId,
     'text': text,
     'collaborators': collaborators
-        .map((c) => {'userId': c.userId, 'right': c.right})
+        .map((c) => {'userId': c.userId, 'right': c.right.toJson()})
         .toList(),
     'fixedPosition': fixedPosition,
     'color': color,
@@ -67,7 +67,10 @@ class NoteSavedEvent extends NoteEvent {
     text: m['text'] as String,
     collaborators: (m['collaborators'] as List<dynamic>)
         .map(
-          (c) => (userId: c['userId'] as String, right: c['right'] as String),
+          (c) => (
+            userId: c['userId'] as String,
+            right: CollaboratorRight.fromJson(c['right'] as String),
+          ),
         )
         .toList(),
     fixedPosition: m['fixedPosition'] as int?,
@@ -130,7 +133,7 @@ class NoteSavedEvent extends NoteEvent {
             id: noteId,
             isOwner: true,
             ownerId: ownerId,
-            right: 'owner',
+            right: CollaboratorRight.edit,
             text: text,
             updatedAt: DateTime.now(),
             color: color,

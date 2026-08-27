@@ -56,8 +56,8 @@ export async function upsertTask(
             await tx.insert(taskAlert).values(
                 taskData.alerts.map((a) =>
                     a.type === 'absolute'
-                        ? { taskId: taskData.taskId, alertAt: a.alertAt, timeBefore: null, silent: a.silent }
-                        : { taskId: taskData.taskId, alertAt: null, timeBefore: a.timeBefore, silent: a.silent },
+                        ? { taskId: taskData.taskId, alertAt: a.alertAt, timeBefore: null, type: a.alertType }
+                        : { taskId: taskData.taskId, alertAt: null, timeBefore: a.timeBefore, type: a.alertType },
                 ),
             );
         }

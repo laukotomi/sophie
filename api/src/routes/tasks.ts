@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { requireAuth, type AuthVariables } from '../middleware.js';
 import { deleteTask, deleteTaskGroup, upsertTask, setTaskDone } from '../task_queries.js';
 import { parseDateISOString } from '../utils.js';
-import { TaskData, AlertInput } from '../models.js';
+import { TaskData, AlertInput, AlertType } from '../models.js';
 
 async function parseAlertsForm(body: any): Promise<TaskData | null> {
     if (!body) return null;
@@ -34,11 +34,15 @@ async function parseAlertsForm(body: any): Promise<TaskData | null> {
     const alerts: AlertInput[] = [];
     if (Array.isArray(body.alerts)) {
         for (const a of body.alerts) {
+            if (typeof a.alertType !== 'string' || !Object.values(AlertType).includes(a.alertType)) {
+                throw new Error('Invalid alertType. Expected "alarm", "gentle", or "silent".');
+            }
+
             if (a?.type === 'absolute' && typeof a.alertAt === 'string') {
                 const d = new Date(a.alertAt);
-                if (!isNaN(d.getTime())) alerts.push({ type: 'absolute', alertAt: d, silent: a.silent });
+                if (!isNaN(d.getTime())) alerts.push({ type: 'absolute', alertAt: d, alertType: a.alertType });
             } else if (a?.type === 'relative' && typeof a.timeBefore === 'string') {
-                alerts.push({ type: 'relative', timeBefore: a.timeBefore, silent: a.silent });
+                alerts.push({ type: 'relative', timeBefore: a.timeBefore, alertType: a.alertType });
             }
         }
     }

@@ -36,16 +36,17 @@ class AlertNotifications {
           ? '${TimeUtils.formatHm(task.dueAt!)} ${task.text}'
           : task.text;
 
-      final notification = await Alerts.setAlarmAt(
+      final notification = await Alerts.setAlertAt(
         alarmId: alarmId,
         fireAt: fireAt,
         taskId: task.id,
         text: text,
         settings: settings,
-        alertType: muted ? AlertTypes.notification : AlertTypes.both,
-        silent: alert.silent,
+        alertTypes: _getAlertTypeList(alert.type),
+        muted: muted,
       );
 
+      notification.alertType = alert.type;
       notification.rescheduled = rescheduledAt != null;
       notifications.add(notification);
     }
@@ -68,20 +69,23 @@ class AlertNotifications {
       throw Exception('No alert found for taskId=$taskId, alarmId=$alarmId');
     }
 
-    await Alerts.cancelByAlarmId(alarmId);
+    await Alerts.cancelByAlarmId(
+      alarmId,
+      alertTypes: _getAlertTypeList(alert.alertType),
+    );
     final settings = Storage.getSettings() ?? Settings();
 
     final muted =
         Storage.mutedUntil != null && !fireAt.isAfter(Storage.mutedUntil!);
 
-    final notification = await Alerts.setAlarmAt(
+    final notification = await Alerts.setAlertAt(
       alarmId: alarmId,
       fireAt: fireAt,
       taskId: taskId,
       text: alert.body,
       settings: settings,
-      alertType: muted ? AlertTypes.notification : AlertTypes.both,
-      silent: alert.silent,
+      alertTypes: _getAlertTypeList(alert.alertType),
+      muted: muted,
     );
 
     notification.rescheduled = true;
@@ -118,24 +122,47 @@ class AlertNotifications {
   static Future cancelForTask(String taskId, {bool save = true}) async {
     final alerts = Storage.getTaskAlerts(taskId);
     for (final alert in alerts) {
-      await Alerts.cancelByAlarmId(alert.id);
+      await Alerts.cancelByAlarmId(
+        alert.id,
+        alertTypes: _getAlertTypeList(alert.alertType),
+      );
     }
     if (save) await Storage.removeTaskAlerts(taskId);
   }
 
   static Future cancelAlarm(ScheduledNotification alarm) async {
-    await Alerts.cancelByAlarmId(alarm.id);
+    await Alerts.cancelByAlarmId(
+      alarm.id,
+      alertTypes: _getAlertTypeList(alarm.alertType),
+    );
     await Storage.removeTaskAlert(alarm.taskId, alarm.id);
   }
 
   static Future muteUntil(DateTime until) async {
     final alerts = Storage.getAllScheduledNotifications();
+    final settings = Storage.getSettings() ?? Settings();
     List<ScheduledNotification> updated = [];
 
     for (final alert in alerts) {
-      if (alert.muted || alert.scheduledDateTime.isAfter(until)) continue;
+      if (alert.muted ||
+          alert.alertType == AlertType.silent ||
+          alert.scheduledDateTime.isAfter(until)) {
+        continue;
+      }
 
-      await Alerts.cancelByAlarmId(alert.id, alertType: AlertTypes.alarm);
+      await Alerts.cancelByAlarmId(
+        alert.id,
+        alertTypes: _getAlertTypeList(alert.alertType),
+      );
+      await Alerts.setAlertAt(
+        alarmId: alert.id,
+        fireAt: alert.scheduledDateTime,
+        taskId: alert.taskId,
+        text: alert.body,
+        settings: settings,
+        alertTypes: [AlertType.silent],
+        muted: true,
+      );
       alert.muted = true;
       updated.add(alert);
     }
@@ -151,16 +178,17 @@ class AlertNotifications {
     List<ScheduledNotification> updated = [];
 
     for (final alert in alerts) {
-      if (!alert.muted || alert.silent) continue;
+      if (!alert.muted || alert.alertType == AlertType.silent) continue;
 
-      await Alerts.setAlarmAt(
+      await Alerts.cancelByAlarmId(alert.id, alertTypes: [AlertType.silent]);
+      await Alerts.setAlertAt(
         alarmId: alert.id,
         fireAt: alert.scheduledDateTime,
         taskId: alert.taskId,
         text: alert.body,
         settings: settings,
-        alertType: AlertTypes.alarm,
-        silent: alert.silent,
+        alertTypes: _getAlertTypeList(alert.alertType),
+        muted: false,
       );
 
       alert.muted = false;
@@ -172,8 +200,16 @@ class AlertNotifications {
     }
   }
 
+  static List<AlertType> _getAlertTypeList(AlertType type) {
+    return switch (type) {
+      AlertType.alarm => [AlertType.alarm, AlertType.silent],
+      AlertType.gentle => [AlertType.gentle],
+      AlertType.silent => [AlertType.silent],
+    };
+  }
+
   static List<Alert> _getSharedTaskAlerts(Task task) {
-    return [Alert.relative(const Duration(minutes: 30), silent: true)];
+    return [Alert.relative(const Duration(minutes: 30), AlertType.gentle)];
   }
 
   /// Resolves the absolute fire time from an alert definition.

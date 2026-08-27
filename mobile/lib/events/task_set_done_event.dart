@@ -72,7 +72,7 @@ class TaskSetDoneEvent extends TaskEvent {
 
         if (!existsAlready) {
           nextTaskEvent = TaskSavedEvent(
-            alerts: task.alerts.where((a) => a.timeBefore != null).toList(),
+            alerts: task.alerts.where((a) => a.isRelative).toList(),
             collaboratorIds: task.collaborators,
             color: task.color,
             dueAt: nextDueAt,

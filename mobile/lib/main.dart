@@ -78,9 +78,9 @@ class _MainAppState extends State<MainApp> {
 
   Future _onLoggedOut() async {
     await Storage.clear();
-    getIt.reset();
+    await getIt.reset();
     if (!kIsWeb) {
-      Alerts.clear();
+      await Alerts.clear();
     }
     setState(() {
       _token = null;

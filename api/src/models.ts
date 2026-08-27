@@ -18,9 +18,14 @@ export type NoteFile = {
     stream: ReadableStream<Uint8Array>;
 };
 
+export enum NoteRight {
+    View = 'view',
+    Edit = 'edit',
+}
+
 export type CollaboratorInfo = {
     userId: string;
-    right: 'view' | 'edit';
+    right: NoteRight;
 };
 
 export type TaskData = {
@@ -36,9 +41,15 @@ export type TaskData = {
     useDoneAtForRecurring: boolean;
 };
 
+export enum AlertType {
+    Alarm = 'alarm',
+    Gentle = 'gentle',
+    Silent = 'silent',
+}
+
 export type AlertInput =
-    | { type: 'absolute'; alertAt: Date, silent: boolean }
-    | { type: 'relative'; timeBefore: string, silent: boolean };
+    | { type: 'absolute'; alertAt: Date, alertType: AlertType }
+    | { type: 'relative'; timeBefore: string, alertType: AlertType };
 
 export type UploadedFile = {
     id: string;

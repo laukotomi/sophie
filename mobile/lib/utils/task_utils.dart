@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart';
+import 'package:sophie/models/alert.dart';
 import 'package:sophie/models/task.dart';
 
 class TaskUtils {
@@ -18,4 +20,10 @@ class TaskUtils {
       return b.createdAt.compareTo(a.createdAt);
     });
   }
+
+  static IconData getAlertTypeIcon(AlertType type) => switch (type) {
+    AlertType.alarm => Icons.alarm,
+    AlertType.gentle => Icons.notifications_active,
+    AlertType.silent => Icons.volume_off,
+  };
 }

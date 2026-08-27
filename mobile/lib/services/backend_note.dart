@@ -1,5 +1,6 @@
 import 'package:http/http.dart' as http;
 import 'package:sophie/events/note_saved_event.dart';
+import 'package:sophie/models/note_collaborator.dart';
 import 'dart:convert';
 
 import 'package:sophie/models/note_history_entry.dart';
@@ -55,7 +56,7 @@ class BackendNote {
     required String method,
     required String noteId,
     required String text,
-    required List<({String userId, String right})> collaborators,
+    required List<({String userId, CollaboratorRight right})> collaborators,
     required int? fixedPosition,
     required String? color,
     required bool dontFold,
@@ -75,7 +76,7 @@ class BackendNote {
     if (collaborators.isNotEmpty) {
       request.fields['collaborators'] = jsonEncode(
         collaborators
-            .map((c) => {'userId': c.userId, 'right': c.right})
+            .map((c) => {'userId': c.userId, 'right': c.right.toJson()})
             .toList(),
       );
     }

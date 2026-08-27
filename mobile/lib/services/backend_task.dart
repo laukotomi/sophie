@@ -81,12 +81,12 @@ class BackendTask {
               (a) => a.isAbsolute
                   ? {
                       'type': 'absolute',
-                      'silent': a.silent,
+                      'alertType': a.type.toJson(),
                       'alertAt': a.alertAt!.toUtc().toIso8601String(),
                     }
                   : {
                       'type': 'relative',
-                      'silent': a.silent,
+                      'alertType': a.type.toJson(),
                       'timeBefore': TimeUtils.durationToTime(a.timeBefore!),
                     },
             )
