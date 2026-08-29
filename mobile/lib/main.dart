@@ -46,23 +46,18 @@ class MainApp extends StatefulWidget {
 
 class _MainAppState extends State<MainApp> {
   String? _token;
-  bool _offlineMode = false;
 
   @override
   void initState() {
     super.initState();
     _token = widget.initialToken;
-    if (_token != null && widget.initialServerUrl != null) {
-      _onLoggedIn(_token!, widget.initialServerUrl!);
-    }
-
-    if (!kIsWeb) {
-      Alerts.requestPermissions();
+    if (_token != null) {
+      _onLoggedIn(_token!, widget.initialServerUrl);
     }
   }
 
-  Future _onLoggedIn(String token, String serverUrl) async {
-    if (token.isNotEmpty) {
+  Future _onLoggedIn(String token, String? serverUrl) async {
+    if (token.isNotEmpty && serverUrl != null) {
       final client = BackendClient(baseUrl: serverUrl, token: token);
       getIt.registerSingleton(client);
       getIt.registerSingleton(client.note);
@@ -72,7 +67,6 @@ class _MainAppState extends State<MainApp> {
 
     setState(() {
       _token = token;
-      _offlineMode = token.isEmpty;
     });
   }
 
@@ -116,7 +110,10 @@ class _MainAppState extends State<MainApp> {
       },
       home: _token == null
           ? LoginScreen(onLoggedIn: _onLoggedIn)
-          : HomeScreen(onLoggedOut: _onLoggedOut, offlineMode: _offlineMode),
+          : HomeScreen(
+              onLoggedOut: _onLoggedOut,
+              offlineMode: _token != null && _token!.isEmpty,
+            ),
     );
   }
 }

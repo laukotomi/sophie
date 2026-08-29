@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:sophie/main.dart';
 import 'package:sophie/models/alert.dart';
 import 'package:sophie/models/task.dart';
@@ -21,7 +22,7 @@ class TaskSavedEvent extends TaskEvent {
   final String? color;
   final List<String> collaboratorIds;
   final List<Alert> alerts;
-  final bool useDoneAtForRecurring;
+  final bool manualRepeat;
 
   TaskSavedEvent({
     required String? taskId,
@@ -31,7 +32,7 @@ class TaskSavedEvent extends TaskEvent {
     required this.color,
     required this.collaboratorIds,
     required this.alerts,
-    required this.useDoneAtForRecurring,
+    required this.manualRepeat,
     String? recurringGroupId,
     bool? isNew,
   }) {
@@ -58,7 +59,7 @@ class TaskSavedEvent extends TaskEvent {
       'alerts': alerts.map((a) => a.toJson()).toList(),
       'isNew': isNew,
       'recurringGroupId': recurringGroupId,
-      'useDoneAtForRecurring': useDoneAtForRecurring,
+      'manualRepeat': manualRepeat,
     };
   }
 
@@ -77,18 +78,27 @@ class TaskSavedEvent extends TaskEvent {
           .toList(),
       isNew: m['isNew'] as bool,
       recurringGroupId: m['recurringGroupId'] as String?,
-      useDoneAtForRecurring: m['useDoneAtForRecurring'] as bool? ?? false,
+      manualRepeat: m['manualRepeat'] as bool? ?? false,
     );
   }
 
   @override
-  Future onApply(List<Task> tasks, Function setState) async {
+  Future onApply(
+    BuildContext context,
+    List<Task> tasks,
+    Function setState,
+  ) async {
     Task? task;
 
     if (!isNew) {
       task = tasks.firstWhereOrNull((t) => t.id == taskId);
       if (task == null) {
         return;
+      }
+
+      DateTime? doneAt = task.doneAt;
+      if (dueAt != null && dueAt!.isAfter(DateTime.now())) {
+        doneAt = null;
       }
 
       setState(() {
@@ -100,7 +110,8 @@ class TaskSavedEvent extends TaskEvent {
           ..rrule = rrule
           ..text = text
           ..recurringGroupId = recurringGroupId
-          ..useDoneAtForRecurring = useDoneAtForRecurring;
+          ..manualRepeat = manualRepeat
+          ..doneAt = doneAt;
       });
     } else {
       setState(() {
@@ -117,7 +128,7 @@ class TaskSavedEvent extends TaskEvent {
           collaborators: collaboratorIds,
           alerts: alerts,
           recurringGroupId: recurringGroupId,
-          useDoneAtForRecurring: useDoneAtForRecurring,
+          manualRepeat: manualRepeat,
         );
 
         tasks.add(task!);

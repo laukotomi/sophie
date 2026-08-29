@@ -10,10 +10,14 @@ abstract class BaseEvent<T> {
 
   String get type;
 
-  Future<bool> apply(List<T> items, Function setState) async {
+  Future<bool> apply(
+    BuildContext context,
+    List<T> items,
+    Function setState,
+  ) async {
     if (_applied) return false;
 
-    await onApply(items, setState);
+    await onApply(context, items, setState);
     _applied = true;
     return true;
   }
@@ -26,7 +30,7 @@ abstract class BaseEvent<T> {
     return true;
   }
 
-  Future onApply(List<T> items, Function setState);
+  Future onApply(BuildContext context, List<T> items, Function setState);
   Future onSync(List<T> items, Function setState);
 
   @mustCallSuper

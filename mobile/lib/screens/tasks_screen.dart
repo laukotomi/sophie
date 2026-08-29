@@ -123,7 +123,7 @@ class _TasksScreenState extends State<TasksScreen> {
   }
 
   Future _handleTaskEvent(TaskEvent event) async {
-    if (await event.apply(widget.tasks, _safeSetState)) {
+    if (await event.apply(context, widget.tasks, _safeSetState)) {
       await AppEventBus.instance.emit(AppDataChangeEvent());
     }
 

@@ -97,8 +97,10 @@ class _SyncLottieIndicatorState extends State<SyncLottieIndicator>
         duration: Duration(milliseconds: successMs),
         curve: Curves.easeOut,
       );
+      // Hold on the final frame before hiding.
+      await Future.delayed(const Duration(seconds: 1));
     } finally {
-      _stopAndHide();
+      if (mounted) _stopAndHide();
     }
   }
 

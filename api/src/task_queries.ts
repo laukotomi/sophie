@@ -24,7 +24,7 @@ export async function upsertTask(
         dueAt: taskData.dueAt,
         color: taskData.color,
         recurringGroupId: taskData.recurringGroupId,
-        useDoneAtForRecurring: taskData.useDoneAtForRecurring,
+        manualRepeat: taskData.manualRepeat,
     }
 
     await db.transaction(async (tx) => {

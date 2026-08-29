@@ -38,7 +38,7 @@ export type TaskData = {
     alerts: AlertInput[];
     recurringGroupId: string | null;
     timestamp: Date;
-    useDoneAtForRecurring: boolean;
+    manualRepeat: boolean;
 };
 
 export enum AlertType {

@@ -14,6 +14,7 @@ import 'package:sophie/services/user_service.dart';
 import 'package:sophie/dialogs/discard_dialog.dart';
 import 'package:sophie/dialogs/task_settings_dialog.dart';
 import 'package:sophie/utils/task_utils.dart';
+import 'package:sophie/utils/time_utils.dart';
 
 class AddTaskScreen extends StatefulWidget {
   // When non-null the screen is in edit mode
@@ -37,7 +38,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
   late final List<Alert> _alerts;
   late final List<AppUser> _collaborators;
   String? _color;
-  late bool _useDoneAtForRecurring;
+  late bool _manualRepeat;
 
   bool _saving = false;
   bool _deleting = false;
@@ -52,13 +53,13 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
           _rrule.isNotEmpty ||
           _alerts.isNotEmpty ||
           _collaborators.isNotEmpty ||
-          _useDoneAtForRecurring;
+          _manualRepeat;
     }
     final currentCollabIds = _collaborators.map((u) => u.id).toSet();
     return _textController.text.trim() != t.text.trim() ||
         _dueAt != t.dueAt ||
         _rrule != (t.rrule ?? '') ||
-        _useDoneAtForRecurring != t.useDoneAtForRecurring ||
+        _manualRepeat != t.manualRepeat ||
         _color != t.color ||
         t.collaborators.length != currentCollabIds.length ||
         !(currentCollabIds.containsAll(t.collaborators)) ||
@@ -74,7 +75,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
     _rrule = t?.rrule ?? '';
     _color = t?.color;
     _alerts = t?.alerts ?? [];
-    _useDoneAtForRecurring = t?.useDoneAtForRecurring ?? false;
+    _manualRepeat = t?.manualRepeat ?? false;
 
     // Pre-populate collaborators from existing task
     _collaborators = t == null
@@ -93,57 +94,36 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
 
   Future _pickDateTime() async {
     final now = DateTime.now();
-    final date = await showDatePicker(
-      context: context,
-      initialDate: _dueAt ?? now,
-      firstDate: DateTime(now.year - 1),
-      lastDate: DateTime(now.year + 5),
+    final initialDate = _dueAt != null && _dueAt!.isAfter(now) ? _dueAt! : now;
+
+    final date = await TimeUtils.pickDateAndTime(
+      'Pick due date',
+      context,
+      initialDate,
     );
     if (date == null || !mounted) return;
 
-    final time = await showTimePicker(
-      context: context,
-      initialTime: _dueAt != null
-          ? TimeOfDay.fromDateTime(_dueAt!)
-          : TimeOfDay.now(),
-    );
-    if (!mounted) return;
-
     setState(() {
-      _dueAt = time == null
-          ? DateTime(date.year, date.month, date.day)
-          : DateTime(date.year, date.month, date.day, time.hour, time.minute);
+      final addTemplateAlerts = _dueAt == null;
+      _dueAt = date;
 
-      final alertTemplate = Storage.getAlertTemplate();
-      _alerts.addAll(alertTemplate);
+      if (addTemplateAlerts) {
+        final alertTemplate = Storage.getAlertTemplate();
+        _alerts.addAll(alertTemplate);
+      }
     });
   }
 
   Future _addAlert() async {
     final now = DateTime.now();
-    final date = await showDatePicker(
-      context: context,
-      initialDate: _dueAt ?? now,
-      firstDate: DateTime(now.year - 1),
-      lastDate: DateTime(now.year + 5),
-    );
-    if (date == null || !mounted) return;
+    final initialDate = _dueAt != null && _dueAt!.isAfter(now) ? _dueAt! : now;
 
-    final time = await showTimePicker(
-      context: context,
-      initialTime: _dueAt != null
-          ? TimeOfDay.fromDateTime(_dueAt!)
-          : TimeOfDay.now(),
+    final picked = await TimeUtils.pickDateAndTime(
+      'Pick alert date',
+      context,
+      initialDate,
     );
-    if (time == null || !mounted) return;
-
-    final picked = DateTime(
-      date.year,
-      date.month,
-      date.day,
-      time.hour,
-      time.minute,
-    );
+    if (picked == null || !mounted) return;
 
     if (_dueAt != null) {
       final diff = _dueAt!.difference(picked);
@@ -209,7 +189,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
         color: _color,
         dueAt: _dueAt,
         rrule: _rrule.isNotEmpty ? _rrule : null,
-        useDoneAtForRecurring: _useDoneAtForRecurring,
+        manualRepeat: _manualRepeat,
       );
 
       await TaskEventBus.instance.emit(event);
@@ -594,30 +574,30 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
               const SizedBox(height: 24),
               const Divider(),
               const SizedBox(height: 16),
-              Opacity(
-                opacity: _dueAt != null ? 1.0 : 0.4,
-                child: AbsorbPointer(
-                  absorbing: _dueAt == null,
-                  child: RRuleGenerator(
-                    key: ValueKey(_dueAt),
-                    initialDate: _dueAt,
-                    initialRRule: _rrule,
-                    withExcludeDates: true,
-                    onChange: (rrule) => _rrule = rrule,
-                  ),
+              SwitchListTile.adaptive(
+                contentPadding: EdgeInsets.zero,
+                value: _manualRepeat,
+                onChanged: (value) => setState(() => _manualRepeat = value),
+                title: const Text('Manual repeat'),
+                subtitle: const Text(
+                  'When task is marked done you can select the due date for the next one.',
                 ),
               ),
               const SizedBox(height: 8),
-              SwitchListTile.adaptive(
-                contentPadding: EdgeInsets.zero,
-                value: _useDoneAtForRecurring,
-                onChanged: (value) =>
-                    setState(() => _useDoneAtForRecurring = value),
-                title: const Text('Use done time for recurring tasks'),
-                subtitle: const Text(
-                  'When enabled, the next due date is calculated from when the task is marked done instead of the previous due date.',
+              if (!_manualRepeat)
+                Opacity(
+                  opacity: _dueAt != null ? 1.0 : 0.4,
+                  child: AbsorbPointer(
+                    absorbing: _dueAt == null,
+                    child: RRuleGenerator(
+                      key: ValueKey(_dueAt),
+                      initialDate: _dueAt,
+                      initialRRule: _rrule,
+                      withExcludeDates: true,
+                      onChange: (rrule) => _rrule = rrule,
+                    ),
+                  ),
                 ),
-              ),
             ],
           ),
         ),

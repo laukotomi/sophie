@@ -67,14 +67,18 @@ class _TaskCardState extends State<TaskCard> {
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 _loading
-                    ? const SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                    ? Padding(
+                        padding: const EdgeInsets.all(10.0),
+                        child: const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
                       )
-                    : GestureDetector(
-                        onTap: _toggleDone,
-                        child: Icon(
+                    : IconButton(
+                        onPressed: _toggleDone,
+                        visualDensity: VisualDensity.compact,
+                        icon: Icon(
                           done
                               ? Icons.check_circle
                               : Icons.radio_button_unchecked,

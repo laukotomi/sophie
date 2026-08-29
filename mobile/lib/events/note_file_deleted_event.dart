@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:sophie/main.dart';
 import 'package:sophie/models/note.dart';
 import 'package:sophie/services/backend_note_file.dart';
@@ -26,7 +27,11 @@ class NoteFileDeletedEvent extends NoteEvent {
       );
 
   @override
-  Future onApply(List<Note> notes, Function setState) async {
+  Future onApply(
+    BuildContext context,
+    List<Note> notes,
+    Function setState,
+  ) async {
     final note = notes.firstWhere((n) => n.id == noteId);
     setState(() {
       note.files.removeWhere((f) => f.id == fileId);

@@ -1,0 +1,129 @@
+import 'package:awesome_notifications/awesome_notifications.dart';
+import 'package:flutter/material.dart';
+import 'package:sophie/events/app_navigate_to_screen_event.dart';
+import 'package:sophie/events/task_set_done_event.dart';
+import 'package:sophie/main.dart';
+import 'package:sophie/models/app_screen.dart';
+import 'package:sophie/screens/snooze_picker_screen.dart';
+import 'package:sophie/services/alert_notifications.dart';
+import 'package:sophie/services/alerts.dart';
+import 'package:sophie/services/app_events.dart';
+import 'package:sophie/services/storage.dart';
+import 'package:sophie/services/task_events.dart';
+
+@pragma('vm:entry-point')
+class AlertActions {
+  static const _dismissActionKey = 'DISMISS_ALARM';
+  static const _doneActionKey = 'MARK_DONE';
+  static const _snoozeActionKey = 'SNOOZE';
+
+  @pragma('vm:entry-point')
+  static Future onNotificationAction(ReceivedAction action) async {
+    final alarmId = int.tryParse(action.payload?['alarmId'] ?? '');
+    final taskId = action.payload?['taskId'];
+    if (alarmId == null || taskId == null || action.body == null) return;
+
+    await Storage.init();
+    await Alerts.init();
+    await Alerts.cancelByAlarmId(alarmId);
+
+    switch (action.buttonKeyPressed) {
+      case _dismissActionKey:
+        await Storage.removeTaskAlert(taskId, alarmId);
+        break;
+
+      case _snoozeActionKey:
+        await Storage.addSnoozePending(alarmId, taskId, action.body!);
+        await AppEventBus.instance.emit(
+          AppNavigateToScreenEvent(AppScreen.tasks),
+        );
+        await navigatorKey.currentState?.push(
+          MaterialPageRoute(
+            builder: (_) => SnoozePickerScreen(
+              alarmId: alarmId,
+              taskId: taskId,
+              body: action.body!,
+            ),
+          ),
+        );
+        break;
+
+      case _doneActionKey:
+        await AlertNotifications.cancelForTask(taskId);
+        await AppEventBus.instance.emit(
+          AppNavigateToScreenEvent(AppScreen.tasks),
+        );
+        await TaskEventBus.instance.emit(
+          TaskSetDoneEvent(doneAt: DateTime.now(), taskId: taskId),
+        );
+
+        break;
+    }
+  }
+
+  @pragma('vm:entry-point')
+  static Future onNotificationDisplayed(
+    ReceivedNotification notification,
+  ) async {
+    final notificationId = notification.id;
+    final taskId = notification.payload?['taskId'];
+    if (notificationId == null || taskId == null) return;
+
+    await Storage.init();
+    await Alerts.init();
+
+    final taskAlerts = Storage.getTaskAlerts(taskId);
+
+    for (final alert in taskAlerts.where((alert) => alert.active)) {
+      await AlertNotifications.cancelAlarm(alert);
+    }
+
+    final alert = taskAlerts.firstWhere((a) => a.id == notificationId);
+    alert.active = true;
+    await Storage.updateTaskAlerts(taskAlerts);
+  }
+
+  @pragma('vm:entry-point')
+  static Future onNotificationDismiss(ReceivedAction action) async {
+    await Alerts.init();
+    final manualRepeat = action.payload?['manualRepeat'] == 'true';
+
+    await AwesomeNotifications().createNotification(
+      content: NotificationContent(
+        id: action.id!,
+        channelKey: action.channelKey!,
+        title: action.title!,
+        body: action.body,
+        payload: action.payload,
+        autoDismissible: action.autoDismissible!,
+        wakeUpScreen: action.wakeUpScreen!,
+        category: action.category!,
+        actionType: action.actionType!,
+      ),
+      actionButtons: getActionButtons(manualRepeat),
+    );
+  }
+
+  static List<NotificationActionButton> getActionButtons(bool manualRepeat) {
+    return [
+      NotificationActionButton(
+        key: _dismissActionKey,
+        label: 'Dismiss',
+        actionType: ActionType.SilentAction,
+        autoDismissible: false,
+      ),
+      NotificationActionButton(
+        key: _doneActionKey,
+        label: manualRepeat ? 'Mark done..' : 'Mark done',
+        actionType: manualRepeat ? ActionType.Default : ActionType.SilentAction,
+        autoDismissible: false,
+      ),
+      NotificationActionButton(
+        key: _snoozeActionKey,
+        label: 'Snooze..',
+        actionType: ActionType.Default,
+        autoDismissible: false,
+      ),
+    ];
+  }
+}

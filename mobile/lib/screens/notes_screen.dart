@@ -143,7 +143,7 @@ class _NotesScreenState extends State<NotesScreen> {
   }
 
   Future _handleNoteEvent(NoteEvent event) async {
-    if (await event.apply(widget.notes, _safeSetState)) {
+    if (await event.apply(context, widget.notes, _safeSetState)) {
       await AppEventBus.instance.emit(AppDataChangeEvent());
     }
 

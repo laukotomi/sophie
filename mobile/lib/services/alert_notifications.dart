@@ -43,6 +43,7 @@ class AlertNotifications {
         text: text,
         settings: settings,
         alertTypes: _getAlertTypeList(alert.type),
+        manualRepeat: task.manualRepeat,
         muted: muted,
       );
 
@@ -85,10 +86,12 @@ class AlertNotifications {
       text: alert.body,
       settings: settings,
       alertTypes: _getAlertTypeList(alert.alertType),
+      manualRepeat: alert.manualRepeat,
       muted: muted,
     );
 
     notification.rescheduled = true;
+    notification.active = false;
     await Storage.updateTaskAlerts([notification]);
   }
 
@@ -161,6 +164,7 @@ class AlertNotifications {
         text: alert.body,
         settings: settings,
         alertTypes: [AlertType.silent],
+        manualRepeat: alert.manualRepeat,
         muted: true,
       );
       alert.muted = true;
@@ -188,6 +192,7 @@ class AlertNotifications {
         text: alert.body,
         settings: settings,
         alertTypes: _getAlertTypeList(alert.alertType),
+        manualRepeat: alert.manualRepeat,
         muted: false,
       );
 

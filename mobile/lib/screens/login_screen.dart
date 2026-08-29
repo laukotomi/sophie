@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:sophie/models/app_user.dart';
 import 'package:sophie/models/dashboard_data.dart';
@@ -26,7 +27,11 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void initState() {
     super.initState();
-    _serverUrlController = TextEditingController(text: Storage.serverUrl ?? '');
+    // On web, default to the origin the app was served from.
+    final defaultServerUrl = kIsWeb ? Uri.base.origin : '';
+    _serverUrlController = TextEditingController(
+      text: Storage.serverUrl ?? defaultServerUrl,
+    );
   }
 
   @override

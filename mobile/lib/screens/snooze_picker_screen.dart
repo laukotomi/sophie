@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:sophie/services/alert_notifications.dart';
 import 'package:sophie/services/storage.dart';
+import 'package:sophie/utils/time_utils.dart';
 
 class SnoozePickerScreen extends StatelessWidget {
   final int alarmId;
@@ -31,27 +32,14 @@ class SnoozePickerScreen extends StatelessWidget {
 
   Future _pickCustomTime(BuildContext context) async {
     final base = relativeDateTime ?? DateTime.now();
-    final pickedDate = await showDatePicker(
-      context: context,
-      initialDate: base,
-      firstDate: DateTime.now().subtract(const Duration(days: 365)),
-      lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
-    );
-    if (pickedDate == null || !context.mounted) return;
 
-    final pickedTime = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(base),
+    final fireAt = await TimeUtils.pickDateAndTime(
+      'Pick alert date',
+      context,
+      base,
     );
-    if (pickedTime == null || !context.mounted) return;
+    if (fireAt == null || !context.mounted) return;
 
-    final fireAt = DateTime(
-      pickedDate.year,
-      pickedDate.month,
-      pickedDate.day,
-      pickedTime.hour,
-      pickedTime.minute,
-    );
     if (!fireAt.isAfter(DateTime.now())) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please choose a future date and time.')),
@@ -74,22 +62,23 @@ class SnoozePickerScreen extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Cancel snooze?'),
+        title: const Text('Dismiss alert?'),
         content: const Text('The alarm will not ring again.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Keep snooze'),
+            child: const Text('Cancel'),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Cancel snooze'),
+            child: const Text('Dismiss'),
           ),
         ],
       ),
     );
     if (confirmed != true || !context.mounted) return;
     await Storage.removeSnoozePending(alarmId);
+    await Storage.removeTaskAlert(taskId, alarmId);
     if (context.mounted) {
       Navigator.of(context).pop();
     }
@@ -104,7 +93,7 @@ class SnoozePickerScreen extends StatelessWidget {
           if (relativeDateTime == null)
             TextButton(
               onPressed: () => _cancel(context),
-              child: const Text('Cancel snooze'),
+              child: const Text('Dismiss alert'),
             ),
         ],
       ),

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:rrule/rrule.dart';
 import 'package:sophie/events/task_saved_event.dart';
 import 'package:sophie/main.dart';
@@ -7,6 +8,7 @@ import 'package:sophie/services/alert_notifications.dart';
 import 'package:sophie/services/backend_task.dart';
 import 'package:sophie/services/task_events.dart';
 import 'package:sophie/utils/task_utils.dart';
+import 'package:sophie/utils/time_utils.dart';
 
 class TaskSetDoneEvent extends TaskEvent {
   final String taskId;
@@ -45,7 +47,11 @@ class TaskSetDoneEvent extends TaskEvent {
   }
 
   @override
-  Future onApply(List<Task> tasks, Function setState) async {
+  Future onApply(
+    BuildContext context,
+    List<Task> tasks,
+    Function setState,
+  ) async {
     final task = tasks.firstWhere((t) => t.id == taskId);
     setState(() {
       task.doneAt = doneAt;
@@ -60,8 +66,18 @@ class TaskSetDoneEvent extends TaskEvent {
       }
     }
 
-    if (doneAt != null && task.rrule != null && task.dueAt != null) {
-      final nextDueAt = getNextDueAt(task);
+    if (doneAt != null) {
+      DateTime? nextDueAt;
+      if (task.manualRepeat) {
+        if (!context.mounted) return;
+        nextDueAt = await TimeUtils.pickDateAndTime(
+          'Pick next due date',
+          context,
+          DateTime.now(),
+        );
+      } else if (task.rrule != null && task.dueAt != null) {
+        nextDueAt = getNextDueAt(task);
+      }
 
       if (nextDueAt != null) {
         final existsAlready = tasks.any(
@@ -79,10 +95,12 @@ class TaskSetDoneEvent extends TaskEvent {
             rrule: task.rrule,
             text: task.text,
             recurringGroupId: task.recurringGroupId,
-            useDoneAtForRecurring: task.useDoneAtForRecurring,
+            manualRepeat: task.manualRepeat,
             taskId: null,
           );
-          await nextTaskEvent!.apply(tasks, setState);
+
+          if (!context.mounted) return;
+          await nextTaskEvent!.apply(context, tasks, setState);
         }
       }
     }
@@ -97,21 +115,13 @@ class TaskSetDoneEvent extends TaskEvent {
   DateTime? getNextDueAt(Task task) {
     final rrule = RecurrenceRule.fromString(task.rrule!);
 
-    final startFakeUtc = !task.useDoneAtForRecurring
-        ? DateTime.utc(
-            task.dueAt!.year,
-            task.dueAt!.month,
-            task.dueAt!.day,
-            task.dueAt!.hour,
-            task.dueAt!.minute,
-          )
-        : DateTime.utc(
-            doneAt!.year,
-            doneAt!.month,
-            doneAt!.day,
-            doneAt!.hour,
-            doneAt!.minute,
-          );
+    final startFakeUtc = DateTime.utc(
+      doneAt!.year,
+      doneAt!.month,
+      doneAt!.day,
+      doneAt!.hour,
+      doneAt!.minute,
+    );
 
     final nextDueAtUtc = rrule
         .getInstances(start: startFakeUtc, after: startFakeUtc)

@@ -6,12 +6,14 @@ import 'package:flutter/services.dart';
 import 'package:sophie/events/app_check_for_changes_event.dart';
 import 'package:sophie/events/app_logout_event.dart';
 import 'package:sophie/events/app_data_change_event.dart';
+import 'package:sophie/events/app_navigate_to_screen_event.dart';
 import 'package:sophie/events/app_offline_mode_changed_event.dart';
 import 'package:sophie/events/app_sync_conflict_event.dart';
 import 'package:sophie/events/app_sync_event.dart';
 import 'package:sophie/events/note_sync_event.dart';
 import 'package:sophie/events/task_sync_event.dart';
 import 'package:sophie/main.dart';
+import 'package:sophie/models/app_screen.dart';
 import 'package:sophie/models/dashboard_data.dart';
 import 'package:sophie/screens/snooze_picker_screen.dart';
 import 'package:sophie/services/app_events.dart';
@@ -56,12 +58,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (!kIsWeb && Platform.isAndroid) {
       // Background case: app already running, widget tapped → onNewIntent fires.
       _navEventSub = _navEvents.receiveBroadcastStream().listen((route) {
-        if (route == 'tasks' && mounted) setState(() => _selectedIndex = 1);
+        if (route == 'tasks' && mounted) {
+          setState(() => _selectedIndex = AppScreen.tasks.index);
+        }
       });
       // Cold-start case: app launched from widget.
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         final route = await _navChannel.invokeMethod<String>('getInitialRoute');
-        if (route == 'tasks' && mounted) setState(() => _selectedIndex = 1);
+        if (route == 'tasks' && mounted) {
+          setState(() => _selectedIndex = AppScreen.tasks.index);
+        }
       });
     }
     WidgetsBinding.instance.addObserver(this);
@@ -103,6 +109,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         break;
       case AppOfflineModeChangedEvent():
         setState(() => _usingCache = event.offlineMode);
+        break;
+      case AppNavigateToScreenEvent():
+        setState(() => _selectedIndex = event.screen.index);
         break;
       case AppSyncConflictEvent():
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -170,15 +179,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
       final snooze = Storage.tryGetPendingSnooze();
       if (snooze != null) {
-        await navigatorKey.currentState?.push(
-          MaterialPageRoute(
-            builder: (_) => SnoozePickerScreen(
-              alarmId: snooze.alarmId,
-              taskId: snooze.taskId,
-              body: snooze.body,
+        // Defer until the navigator finishes its current transition (e.g. initial route on cold start).
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          navigatorKey.currentState?.push(
+            MaterialPageRoute(
+              builder: (_) => SnoozePickerScreen(
+                alarmId: snooze.alarmId,
+                taskId: snooze.taskId,
+                body: snooze.body,
+              ),
             ),
-          ),
-        );
+          );
+        });
       }
     }
   }

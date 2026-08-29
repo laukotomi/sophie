@@ -29,7 +29,7 @@ async function parseAlertsForm(body: any): Promise<TaskData | null> {
         ? body.collaboratorIds.filter((id: unknown) => typeof id === 'string')
         : [];
 
-    const useDoneAtForRecurring = typeof body.useDoneAtForRecurring === 'boolean' ? body.useDoneAtForRecurring : false;
+    const manualRepeat = typeof body.manualRepeat === 'boolean' ? body.manualRepeat : false;
 
     const alerts: AlertInput[] = [];
     if (Array.isArray(body.alerts)) {
@@ -59,7 +59,7 @@ async function parseAlertsForm(body: any): Promise<TaskData | null> {
         alerts,
         dueAt: body.dueAt,
         recurringGroupId,
-        useDoneAtForRecurring,
+        manualRepeat,
         timestamp: isNaN(timestamp.getTime()) ? new Date() : timestamp
     };
 }

@@ -93,7 +93,7 @@ class BackendTask {
             .toList(),
       if (event.recurringGroupId != null)
         'recurringGroupId': event.recurringGroupId,
-      'useDoneAtForRecurring': event.useDoneAtForRecurring,
+      'manualRepeat': event.manualRepeat,
       'timestamp': event.createdAt.toUtc().toIso8601String(),
     });
 

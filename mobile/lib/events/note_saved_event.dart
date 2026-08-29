@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:sophie/events/app_sync_conflict_event.dart';
 import 'package:sophie/main.dart';
 import 'package:sophie/models/note.dart';
@@ -90,7 +91,11 @@ class NoteSavedEvent extends NoteEvent {
   );
 
   @override
-  Future onApply(List<Note> notes, Function setState) async {
+  Future onApply(
+    BuildContext context,
+    List<Note> notes,
+    Function setState,
+  ) async {
     final users = getIt<UserService>().users;
     final collabs = collaborators.map((c) {
       final user = users.firstWhere((u) => u.id == c.userId);

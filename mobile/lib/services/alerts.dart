@@ -4,22 +4,14 @@ import 'package:alarm/alarm.dart';
 import 'package:awesome_notifications/awesome_notifications.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:sophie/events/task_set_done_event.dart';
-import 'package:sophie/main.dart';
 import 'package:sophie/models/alert.dart';
 import 'package:sophie/models/scheduled_notification.dart';
 import 'package:sophie/models/settings.dart';
-import 'package:sophie/screens/snooze_picker_screen.dart';
-import 'package:sophie/services/alert_notifications.dart';
-import 'package:sophie/services/storage.dart';
-import 'package:sophie/services/task_events.dart';
+import 'package:sophie/services/alert_actions.dart';
 
 class Alerts {
   static const _silentNotificationKey = 'task_silent_notifications';
   static const _gentleNotificationKey = 'task_gentle_notifications';
-  static const _stopActionKey = 'STOP_ALARM';
-  static const _doneActionKey = 'MARK_DONE';
-  static const _snoozeActionKey = 'SNOOZE';
   static Future? _initFuture;
 
   static Future init() async {
@@ -31,12 +23,19 @@ class Alerts {
     await Alarm.init();
   }
 
-  static Future requestPermissions() async {
-    await Permission.notification.request();
+  static Future<(bool notificationGranted, bool alarmGranted)>
+  _requestPermissions(List<AlertType> alertTypes) async {
+    final notificationStatus = await Permission.notification.request();
     if (Platform.isAndroid) {
       await Permission.scheduleExactAlarm.request();
-      await Permission.ignoreBatteryOptimizations.request();
+      if (alertTypes.contains(AlertType.alarm)) {
+        final alarmStatus = await Permission.ignoreBatteryOptimizations
+            .request();
+        return (notificationStatus.isGranted, alarmStatus.isGranted);
+      }
     }
+
+    return (notificationStatus.isGranted, false);
   }
 
   static Future clear() async {
@@ -51,11 +50,15 @@ class Alerts {
     required String text,
     required Settings settings,
     required List<AlertType> alertTypes,
+    required bool manualRepeat,
     required bool muted,
   }) async {
+    final (notificationGranted, alarmGranted) = await _requestPermissions(
+      alertTypes,
+    );
     await cancelByAlarmId(alarmId);
 
-    if (alertTypes.contains(AlertType.alarm) && !muted) {
+    if (alertTypes.contains(AlertType.alarm) && !muted && alarmGranted) {
       final alarmSettings = AlarmSettings(
         id: alarmId,
         dateTime: fireAt,
@@ -81,8 +84,9 @@ class Alerts {
       await Alarm.set(alarmSettings: alarmSettings);
     }
 
-    if (alertTypes.contains(AlertType.gentle) ||
-        alertTypes.contains(AlertType.silent)) {
+    if ((alertTypes.contains(AlertType.gentle) ||
+            alertTypes.contains(AlertType.silent)) &&
+        notificationGranted) {
       await AwesomeNotifications().createNotification(
         content: NotificationContent(
           id: alarmId,
@@ -91,7 +95,11 @@ class Alerts {
               : _silentNotificationKey,
           title: 'Sophie',
           body: text,
-          payload: {'alarmId': '$alarmId', 'taskId': taskId},
+          payload: {
+            'alarmId': '$alarmId',
+            'taskId': taskId,
+            'manualRepeat': manualRepeat.toString(),
+          },
           autoDismissible: false,
           wakeUpScreen: true,
           category: NotificationCategory.Reminder,
@@ -102,11 +110,7 @@ class Alerts {
           allowWhileIdle: true,
           preciseAlarm: true,
         ),
-        actionButtons: [
-          NotificationActionButton(key: _stopActionKey, label: 'Stop'),
-          NotificationActionButton(key: _doneActionKey, label: 'Mark done'),
-          NotificationActionButton(key: _snoozeActionKey, label: 'Snooze..'),
-        ],
+        actionButtons: AlertActions.getActionButtons(manualRepeat),
       );
     }
 
@@ -116,6 +120,7 @@ class Alerts {
       body: text,
       muted: muted,
       taskId: taskId,
+      manualRepeat: manualRepeat,
     );
   }
 
@@ -169,67 +174,9 @@ class Alerts {
     ]);
 
     await AwesomeNotifications().setListeners(
-      onActionReceivedMethod: _onNotificationAction,
-      onDismissActionReceivedMethod: _onNotificationDismiss,
-    );
-  }
-
-  @pragma('vm:entry-point')
-  static Future _onNotificationAction(ReceivedAction action) async {
-    final alarmId = int.tryParse(action.payload?['alarmId'] ?? '');
-    final taskId = action.payload?['taskId'];
-    if (alarmId == null || taskId == null || action.body == null) return;
-
-    await Storage.init();
-    await Alerts.init();
-    await cancelByAlarmId(alarmId);
-
-    switch (action.buttonKeyPressed) {
-      case _stopActionKey:
-        await Storage.removeTaskAlert(taskId, alarmId);
-        break;
-
-      case _snoozeActionKey:
-        await Storage.addSnoozePending(alarmId, taskId, action.body!);
-        await navigatorKey.currentState?.push(
-          MaterialPageRoute(
-            builder: (_) => SnoozePickerScreen(
-              alarmId: alarmId,
-              taskId: taskId,
-              body: action.body!,
-            ),
-          ),
-        );
-        break;
-
-      case _doneActionKey:
-        await AlertNotifications.cancelForTask(taskId);
-        await TaskEventBus.instance.emit(
-          TaskSetDoneEvent(doneAt: DateTime.now(), taskId: taskId),
-        );
-
-        break;
-    }
-  }
-
-  static Future _onNotificationDismiss(ReceivedAction action) async {
-    await AwesomeNotifications().createNotification(
-      content: NotificationContent(
-        id: action.id!,
-        channelKey: action.channelKey!,
-        title: action.title!,
-        body: action.body,
-        payload: action.payload,
-        autoDismissible: action.autoDismissible!,
-        wakeUpScreen: action.wakeUpScreen!,
-        category: action.category!,
-        actionType: action.actionType!,
-      ),
-      actionButtons: [
-        NotificationActionButton(key: _stopActionKey, label: 'Stop'),
-        NotificationActionButton(key: _doneActionKey, label: 'Mark done'),
-        NotificationActionButton(key: _snoozeActionKey, label: 'Snooze..'),
-      ],
+      onActionReceivedMethod: AlertActions.onNotificationAction,
+      onDismissActionReceivedMethod: AlertActions.onNotificationDismiss,
+      onNotificationDisplayedMethod: AlertActions.onNotificationDisplayed,
     );
   }
 }

@@ -1,0 +1,143 @@
+name: Deploy Sophie Home
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: eg. 1.0.0
+        type: string
+        required: true
+
+      description:
+        description: What's new?
+        type: string
+        required: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up JDK 25
+        uses: https://github.com/actions/setup-java@v5
+        with:
+          java-version: "25"
+          distribution: "temurin"
+          cache: gradle
+
+      - name: Setup Android SDK
+        uses: https://github.com/android-actions/setup-android@v4
+
+      - name: Set up Flutter
+        uses: https://github.com/subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.44.8
+          cache: true
+          pub-cache: true
+
+      - name: Set version and build number for mobile
+        run: |
+          BUILD_NUMBER=$(git rev-list --count HEAD)
+          sed -i "s/^version: .*/version: ${{ github.event.inputs.version }}+${BUILD_NUMBER}/" pubspec.yaml
+        working-directory: ./mobile
+
+      - name: Decode keystore
+        run: |
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > android/app/sophie-release.jks
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        working-directory: ./mobile
+
+      - name: Build Android APK
+        run: flutter build apk --release --target-platform android-arm64
+        env:
+          KEYSTORE_PATH: sophie-release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        working-directory: ./mobile
+
+      - name: Rename APK
+        run: mv build/app/outputs/flutter-apk/app-release.apk Sophie-${{ github.event.inputs.version }}.apk
+        working-directory: ./mobile
+
+      - name: Build backend
+        run: |
+          npm ci
+          npm run test
+
+          mkdir build
+          cp package*.json build/
+          cp -r src build/
+          cp -r scripts build/
+          cp tsconfig.json build/
+          cd build
+
+          npm ci
+          sed -i 's|\.\./src/|\.\./dist/|g' scripts/*.ts
+          npm run build
+          cd ..
+
+          cd ../mobile
+          flutter pub get
+          flutter build web --release
+        working-directory: ./api
+
+      - name: Start building debian package
+        uses: http://forgejo.lan/tomi/forgejo-actions/deb-start@v1.0.3
+        with:
+          wdir: api
+          name: sophie
+          version: ${{ github.event.inputs.version }}
+          description: Sophie API
+          exec: /usr/lib/sophie/entrypoint.sh
+          depends: nodejs
+
+      - name: Create debian package
+        run: |
+          cp package*.json deb-sophie/usr/lib/sophie/
+          npm --prefix deb-sophie/usr/lib/sophie ci --omit=dev
+          npm --prefix deb-sophie/usr/lib/sophie install tsx drizzle-kit
+
+          mv build/dist deb-sophie/usr/lib/sophie/
+          mv build/scripts deb-sophie/usr/lib/sophie/
+          mv ../mobile/build/web deb-sophie/usr/lib/sophie/
+
+          cp drizzle.config.ts deb-sophie/usr/lib/sophie/
+          mkdir deb-sophie/usr/lib/sophie/drizzle
+          cp -r drizzle deb-sophie/usr/lib/sophie/
+
+          cp entrypoint.sh deb-sophie/usr/lib/sophie/
+          chmod +x deb-sophie/usr/lib/sophie/entrypoint.sh
+        working-directory: ./api
+
+      - name: Build and push package
+        uses: http://forgejo.lan/tomi/forgejo-actions/deb-create@v1.0.3
+        with:
+          wdir: api
+          name: sophie
+          version: ${{ github.event.inputs.version }}
+          repo_user: ${{ secrets.USER }}
+          repo_pass: ${{ secrets.PASSWORD }}
+
+      - name: Create tag
+        run: |
+          git tag -f v${{ github.event.inputs.version }}
+          git push --force origin v${{ github.event.inputs.version }}
+
+      - name: Create Forgejo Release
+        uses: https://github.com/akkuman/gitea-release-action@v1
+        with:
+          name: Release ${{ github.event.inputs.version }}
+          tag_name: v${{ github.event.inputs.version }}
+          body: ${{ github.event.inputs.description }}
+          draft: false
+          prerelease: false
+          files: |
+            mobile/Sophie-${{ github.event.inputs.version }}.apk

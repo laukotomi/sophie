@@ -62,7 +62,7 @@ dashboard.get('/', async (c) => {
                     updatedAt: task.updatedAt,
                     ownerId: task.owner,
                     recurringGroupId: task.recurringGroupId,
-                    useDoneAtForRecurring: task.useDoneAtForRecurring,
+                    manualRepeat: task.manualRepeat,
                 })
                 .from(task)
                 .where(and(
@@ -82,7 +82,7 @@ dashboard.get('/', async (c) => {
                     updatedAt: task.updatedAt,
                     ownerId: task.owner,
                     recurringGroupId: task.recurringGroupId,
-                    useDoneAtForRecurring: task.useDoneAtForRecurring,
+                    manualRepeat: task.manualRepeat,
                 })
                 .from(task)
                 .innerJoin(taskCollaborator, eq(taskCollaborator.taskId, task.id))
