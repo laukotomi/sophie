@@ -4,7 +4,6 @@ import { cors } from 'hono/cors';
 import { readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { auth } from './auth.js';
 import notesRouter from './routes/notes.js';
 import dashboardRouter from './routes/dashboard.js';
 import tasksRouter from './routes/tasks.js';
@@ -34,9 +33,6 @@ export function createApp() {
         console.error(`[${c.req.method}] ${c.req.url}`, err);
         return c.json({ error: 'Internal server error' }, 500);
     });
-
-    // Mount better-auth's built-in routes (sign-up, sign-out, session, etc.)
-    app.on(['GET', 'POST'], '/api/auth/**', (c) => auth.handler(c.req.raw));
 
     // Application routes
     app.route('/api/token', tokenRouter);

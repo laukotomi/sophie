@@ -102,6 +102,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future _handleAppEvent(AppEvent event) async {
     switch (event) {
       case AppLogoutEvent():
+        await getIt<BackendClient>().logout();
         widget.onLoggedOut();
         break;
       case AppDataChangeEvent():

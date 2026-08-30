@@ -27,4 +27,18 @@ token.post('/', async (c) => {
     return c.json({ token: bearerToken });
 });
 
+token.delete('/', async (c) => {
+    const authHeader = c.req.header('Authorization');
+    const bearerToken = authHeader?.match(/^Bearer\s+(.+)$/i)?.[1];
+
+    if (bearerToken) {
+        await auth.api.revokeSession({
+            body: { token: bearerToken },
+            headers: c.req.raw.headers,
+        }).catch(() => null);
+    }
+
+    return c.json({ success: true });
+});
+
 export default token;

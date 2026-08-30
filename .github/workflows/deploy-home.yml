@@ -1,4 +1,4 @@
-name: Deploy Sophie Home
+name: Deploy Forgejo
 
 on:
   workflow_dispatch:

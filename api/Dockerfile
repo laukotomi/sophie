@@ -36,6 +36,7 @@ RUN git config --global --add safe.directory /opt/flutter
 WORKDIR /mobile
 
 COPY mobile/pubspec.yaml mobile/pubspec.lock* ./
+COPY mobile/packages/ ./packages/
 RUN flutter pub get
 
 COPY mobile/ ./
@@ -50,7 +51,7 @@ LABEL org.opencontainers.image.version="${VERSION}"
 WORKDIR /app
 
 COPY api/package.json api/package-lock.json* ./
-RUN npm ci --omit=dev && npm install tsx drizzle-kit
+RUN npm ci --omit=dev && npm install tsx && npm cache clean --force
 
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/scripts ./scripts

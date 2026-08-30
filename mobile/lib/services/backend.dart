@@ -62,6 +62,16 @@ class BackendClient {
     timeout: _timeout,
   );
 
+  Future<void> logout() async {
+    try {
+      await http
+          .delete(Uri.parse('$baseUrl/api/token'), headers: _getHeaders(false))
+          .timeout(_timeout);
+    } catch (_) {
+      // Best-effort: local logout proceeds regardless of network/server errors.
+    }
+  }
+
   Future<String> login(String email, String password) async {
     final response = await http
         .post(
