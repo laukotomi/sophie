@@ -1,5 +1,6 @@
 import postgres from 'postgres';
 import type { User } from './models';
+import { auth } from '../src/auth';
 
 let sql: postgres.Sql | null = null;
 let appFetch: ((request: Request) => Response | Promise<Response>) | null = null;
@@ -98,26 +99,18 @@ export async function requestJson(path: string, data: JsonRequest) {
 }
 
 export async function registerTestUser(user: User) {
-    const res = await request('/api/auth/sign-up/email', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(user),
-    });
+    try {
+        const result = await auth.api.signUpEmail({
+            body: { email: user.email, password: user.password, name: user.name },
+        });
+        user.id = result.user.id;
+    } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : String(err);
+        const knownAlreadyExists = message.toLowerCase().includes('already exists');
 
-    const text = await res.text();
-
-    if (res.ok) {
-        const data = JSON.parse(text);
-        user.id = data.user.id;
-        return;
-    }
-
-    const knownAlreadyExists =
-        res.status === 409 ||
-        text.toLowerCase().includes('already exists');
-
-    if (!knownAlreadyExists) {
-        throw new Error(`Failed to register test user: ${res.status} ${text}`);
+        if (!knownAlreadyExists) {
+            throw new Error(`Failed to register test user: ${message}`);
+        }
     }
 }
 

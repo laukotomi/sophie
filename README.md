@@ -1,23 +1,106 @@
 # Sophie
 
-Hi there, Sophie is a mobile-first (with web app support) notes and task manager that I created for myself and for my wife, Sophie. I was using Moe Memos before but it was missing some features I needed, like shared notes. Through the months I put more and more features in this app so I decided to release it on GitHub. However this description is not complete yet as I use it via Debian package but soon I'll add a guide and pipeline to build docker image.
+Hi there, Sophie is a mobile-first (with web app support) notes and task manager that I created for myself and for my wife, Sophie. I was using Moe Memos before but it was missing some features I needed, like shared notes and the other note taking apps were too complicated so I created this one. Through the months I put more and more features in this app too but I tried to still keep it simple to use.
 
-## What It Does
+## Main features
+(The smaller ones I will list later on this page)
 
-- Create and edit notes with colors, todo list mode, and optional pinning behavior.
-- Share notes with collaborators using view or edit permissions.
-- Attach files to notes.
-- Create one-off or recurring tasks.
-- Add task alerts as absolute times or relative reminders before a due date.
-- Alarm snooze.
-- Offline mode if there is no connection to the backend.
+### Backend
+
+- Multiple users
+- Runs in Docker
+- Uses PostreSQL database
+
+### App
+- Full offline mode on mobile (no backend required then)
+- Offline mode (sync later)
+- Only Android and Web support (iOS not yet)
+
+#### Notes
+- Markdown support
+- Todo lists in notes
+- File attachments
+- Share notes for collaboration (not real-time)
+
+#### Tasks
+- Repeatable tasks with rrule or manually
+- Flexible alerts
+
+## Installation
+
+### Backend
+Create the following files in any folder you like:
+
+.env
+```yaml
+DB_PASSWORD= # pick a strong password
+AUTH_SECRET= # generate one on this site: https://better-auth-secret.com/
+```
+
+docker-compose.yml
+```yaml
+services:
+  sophie_db:
+    image: postgres
+    container_name: sophie_db
+    environment:
+      POSTGRES_USER: root
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: sophie
+    volumes:
+      - ./db:/var/lib/postgresql
+    restart: always
+
+  sophie:
+    container_name: sophie
+    restart: always
+    image: ghcr.io/laukotomi/sophie:latest
+    environment:
+      DATABASE_URL: postgres://root:${DB_PASSWORD}@sophie_db:5432/sophie
+      ORIGIN: http://localhost:3000
+      BETTER_AUTH_SECRET: ${AUTH_SECRET}
+    volumes:
+      - ./uploads:/app/uploads
+    ports:
+      - "3000:3000"
+```
+Run `docker compose up -d` command in your folder.
+
+### Add a user
+When the container is running execute the following command to register your user: `docker exec -it sophie npm run create-user`
+
+### Install the Android app
+
+Check the Releases page, download and install the latest .apk file on your phone.
+
+### Done
+
+You should be able to login with the mobile app and also at `http://localhost:3000`.
+
+## More features
+- Android widget to display tasks
+
+### Notes
+- Position can be fixed
+- Hashtag support to find notes easier
+- Pages support with `---` lines
+- Expand and hide long notes
+- Nice background colors can be picked
+- Versioning and restore
+
+### Tasks
+- 3 type of alerts: silent, gentle and alarm
+- Snooze an alert to do task later
+- Relative time alerts
+- Alarm sound can be customized
+- Colors
 
 ## Repository Layout
 
 ```text
 .
 ├── api/      # Hono + TypeScript + Drizzle + PostgreSQL backend
-└── mobile/   # Flutter client for Android, iOS, desktop, and web targets
+└── mobile/   # Flutter client for Android and web targets
 ```
 
 ## Tech Stack
