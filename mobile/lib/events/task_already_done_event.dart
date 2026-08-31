@@ -1,0 +1,35 @@
+import 'package:flutter/material.dart';
+import 'package:sophie/models/task.dart';
+import 'package:sophie/services/task_events.dart';
+
+class TaskAlreadyDoneEvent extends TaskEvent {
+  final String taskId;
+
+  TaskAlreadyDoneEvent({required this.taskId});
+
+  @override
+  String get type => 'task_already_done';
+
+  @override
+  Map<String, dynamic> toJson() {
+    return {...super.toJson(), 'taskId': taskId};
+  }
+
+  factory TaskAlreadyDoneEvent.fromJson(Map<String, dynamic> m) {
+    return TaskAlreadyDoneEvent(taskId: m['taskId'] as String);
+  }
+
+  @override
+  Future onApply(
+    BuildContext context,
+    List<Task> tasks,
+    Function setState,
+  ) async {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Task is already marked as done.')),
+    );
+  }
+
+  @override
+  Future onSync(List<Task> tasks, Function setState) async {}
+}

@@ -1,3 +1,4 @@
+import 'package:sophie/events/task_already_done_event.dart';
 import 'package:sophie/events/task_deleted_event.dart';
 import 'package:sophie/events/task_group_deleted_event.dart';
 import 'package:sophie/events/task_saved_event.dart';
@@ -13,6 +14,7 @@ abstract class TaskEvent extends BaseEvent<Task> {
       'task_group_deleted' => TaskGroupDeletedEvent.fromJson(json),
       'task_saved' => TaskSavedEvent.fromJson(json),
       'task_set_done' => TaskSetDoneEvent.fromJson(json),
+      'task_already_done' => TaskAlreadyDoneEvent.fromJson(json),
       _ => throw ArgumentError('Unknown event type: ${json['type']}'),
     };
 

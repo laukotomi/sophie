@@ -18,7 +18,12 @@ class _TestNoteEvent extends NoteEvent {
   String get type => 'test_note_event';
 
   @override
-  Future onApply(List<Note> items, Function setState) async {
+  // ignore: avoid_types_as_parameter_names
+  Future onApply(
+    BuildContext context,
+    List<Note> items,
+    Function setState,
+  ) async {
     applyCalls++;
   }
 

@@ -53,10 +53,6 @@ class TaskSetDoneEvent extends TaskEvent {
     Function setState,
   ) async {
     final task = tasks.firstWhere((t) => t.id == taskId);
-    setState(() {
-      task.doneAt = doneAt;
-      TaskUtils.sortTasks(tasks);
-    });
 
     if (!kIsWeb) {
       if (doneAt != null) {
@@ -66,8 +62,8 @@ class TaskSetDoneEvent extends TaskEvent {
       }
     }
 
+    DateTime? nextDueAt;
     if (doneAt != null) {
-      DateTime? nextDueAt;
       if (task.manualRepeat) {
         if (!context.mounted) return;
         nextDueAt = await TimeUtils.pickDateAndTime(
@@ -78,30 +74,34 @@ class TaskSetDoneEvent extends TaskEvent {
       } else if (task.rrule != null && task.dueAt != null) {
         nextDueAt = getNextDueAt(task);
       }
+    }
 
-      if (nextDueAt != null) {
-        final existsAlready = tasks.any(
-          (t) =>
-              t.dueAt == nextDueAt &&
-              t.recurringGroupId == task.recurringGroupId,
+    setState(() {
+      task.doneAt = doneAt;
+      TaskUtils.sortTasks(tasks);
+    });
+
+    if (nextDueAt != null) {
+      final existsAlready = tasks.any(
+        (t) =>
+            t.dueAt == nextDueAt && t.recurringGroupId == task.recurringGroupId,
+      );
+
+      if (!existsAlready) {
+        nextTaskEvent = TaskSavedEvent(
+          alerts: task.alerts.where((a) => a.isRelative).toList(),
+          collaboratorIds: task.collaborators,
+          color: task.color,
+          dueAt: nextDueAt,
+          rrule: task.rrule,
+          text: task.text,
+          recurringGroupId: task.recurringGroupId,
+          manualRepeat: task.manualRepeat,
+          taskId: null,
         );
 
-        if (!existsAlready) {
-          nextTaskEvent = TaskSavedEvent(
-            alerts: task.alerts.where((a) => a.isRelative).toList(),
-            collaboratorIds: task.collaborators,
-            color: task.color,
-            dueAt: nextDueAt,
-            rrule: task.rrule,
-            text: task.text,
-            recurringGroupId: task.recurringGroupId,
-            manualRepeat: task.manualRepeat,
-            taskId: null,
-          );
-
-          if (!context.mounted) return;
-          await nextTaskEvent!.apply(context, tasks, setState);
-        }
+        if (!context.mounted) return;
+        await nextTaskEvent!.apply(context, tasks, setState);
       }
     }
   }

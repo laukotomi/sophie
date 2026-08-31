@@ -61,16 +61,19 @@ class _TasksScreenState extends State<TasksScreen> {
         if (event.type == CheckForChangesType.start) {
           _safeSetState(() => _pendingSyncs++);
         } else if (event.type == CheckForChangesType.result) {
+          bool hasChanges = false;
           _safeSetState(() {
             _pendingSyncs--;
 
             if (event.data != null) {
-              if (ListUtils.syncLists(widget.tasks, event.data!.tasks)) {
-                AlertNotifications.refreshNotifications(event.data!.tasks);
-                _pushTasksToWidget();
-              }
+              hasChanges = ListUtils.syncLists(widget.tasks, event.data!.tasks);
             }
           });
+
+          if (hasChanges) {
+            await AlertNotifications.refreshNotifications(event.data!.tasks);
+            await _pushTasksToWidget();
+          }
         }
       }
     });

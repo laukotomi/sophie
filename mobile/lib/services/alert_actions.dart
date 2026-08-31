@@ -1,6 +1,7 @@
 import 'package:awesome_notifications/awesome_notifications.dart';
 import 'package:flutter/material.dart';
 import 'package:sophie/events/app_navigate_to_screen_event.dart';
+import 'package:sophie/events/task_already_done_event.dart';
 import 'package:sophie/events/task_set_done_event.dart';
 import 'package:sophie/main.dart';
 import 'package:sophie/models/app_screen.dart';
@@ -8,13 +9,14 @@ import 'package:sophie/screens/snooze_picker_screen.dart';
 import 'package:sophie/services/alert_notifications.dart';
 import 'package:sophie/services/alerts.dart';
 import 'package:sophie/services/app_events.dart';
+import 'package:sophie/services/backend.dart';
 import 'package:sophie/services/storage.dart';
 import 'package:sophie/services/task_events.dart';
 
 @pragma('vm:entry-point')
 class AlertActions {
   static const _dismissActionKey = 'DISMISS_ALARM';
-  static const _doneActionKey = 'MARK_DONE';
+  static const _doneActionKey = 'SET_DONE';
   static const _snoozeActionKey = 'SNOOZE';
 
   @pragma('vm:entry-point')
@@ -27,9 +29,38 @@ class AlertActions {
     await Alerts.init();
     await Alerts.cancelByAlarmId(alarmId);
 
+    if (action.buttonKeyPressed == _dismissActionKey) {
+      await Storage.removeTaskAlert(taskId, alarmId);
+      return;
+    }
+
+    final task = Storage.getDashboardData()!.tasks.firstWhere(
+      (t) => t.id == taskId,
+    );
+    if (task.collaborators.isNotEmpty &&
+        Storage.authToken != null &&
+        Storage.authToken!.isNotEmpty) {
+      final backendClient = BackendClient(
+        baseUrl: Storage.serverUrl!,
+        token: Storage.authToken!,
+      );
+      final isDoneAlready = await backendClient.task.isTaskDone(taskId);
+      if (isDoneAlready) {
+        await TaskEventBus.instance.emit(TaskAlreadyDoneEvent(taskId: taskId));
+        return;
+      }
+    }
+
     switch (action.buttonKeyPressed) {
-      case _dismissActionKey:
-        await Storage.removeTaskAlert(taskId, alarmId);
+      case _doneActionKey:
+        await AlertNotifications.cancelForTask(taskId);
+        await AppEventBus.instance.emit(
+          AppNavigateToScreenEvent(AppScreen.tasks),
+        );
+        await TaskEventBus.instance.emit(
+          TaskSetDoneEvent(doneAt: DateTime.now(), taskId: taskId),
+        );
+
         break;
 
       case _snoozeActionKey:
@@ -46,17 +77,6 @@ class AlertActions {
             ),
           ),
         );
-        break;
-
-      case _doneActionKey:
-        await AlertNotifications.cancelForTask(taskId);
-        await AppEventBus.instance.emit(
-          AppNavigateToScreenEvent(AppScreen.tasks),
-        );
-        await TaskEventBus.instance.emit(
-          TaskSetDoneEvent(doneAt: DateTime.now(), taskId: taskId),
-        );
-
         break;
     }
   }
@@ -114,8 +134,8 @@ class AlertActions {
       ),
       NotificationActionButton(
         key: _doneActionKey,
-        label: manualRepeat ? 'Mark done..' : 'Mark done',
-        actionType: manualRepeat ? ActionType.Default : ActionType.SilentAction,
+        label: manualRepeat ? 'Set done..' : 'Set done',
+        actionType: ActionType.Default,
         autoDismissible: false,
       ),
       NotificationActionButton(

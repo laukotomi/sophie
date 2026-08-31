@@ -35,6 +35,28 @@ class BackendTask {
     }
   }
 
+  Future<bool> isTaskDone(String taskId) async {
+    final response = await http
+        .get(
+          Uri.parse('$baseUrl/api/tasks/$taskId/status'),
+          headers: getHeaders(false),
+        )
+        .timeout(timeout);
+
+    await checkUnauthorized(response.statusCode);
+    if (response.statusCode != 200) {
+      throw Exception('Failed to get task status: ${response.statusCode}');
+    }
+
+    final json = jsonDecode(response.body) as Map<String, dynamic>;
+    final done = json['done'];
+    if (done is! bool) {
+      throw const FormatException('Invalid task status response');
+    }
+
+    return done;
+  }
+
   Future deleteTask(String taskId) async {
     final response = await http
         .delete(

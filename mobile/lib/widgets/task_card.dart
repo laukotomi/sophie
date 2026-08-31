@@ -157,13 +157,57 @@ class _TaskCardState extends State<TaskCard> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  _formatDue(),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: _isDueOverdue()
-                        ? theme.colorScheme.error
-                        : theme.colorScheme.onSurfaceVariant,
-                  ),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    if (widget.task.dueAt != null)
+                      Tooltip(
+                        message: 'Due time',
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.schedule,
+                              size: 14,
+                              color: _isDueOverdue()
+                                  ? theme.colorScheme.error
+                                  : theme.colorScheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              _formatDue(),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: _isDueOverdue()
+                                    ? theme.colorScheme.error
+                                    : theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    if (done)
+                      Tooltip(
+                        message: 'Completed',
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.check_circle_outline,
+                              size: 14,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              _formatDone(),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
                 ),
               ],
             ),
@@ -182,7 +226,7 @@ class _TaskCardState extends State<TaskCard> {
     final diffDays = dueDay.difference(today).inDays;
     final time = '${_pad(d.hour)}:${_pad(d.minute)}';
 
-    if (diffDays == 0) return 'Today $time';
+    if (diffDays == 0) return time;
     if (diffDays == 1) return 'Tomorrow $time';
     if (diffDays > 1 && diffDays < 7) {
       const weekdays = [
@@ -198,6 +242,19 @@ class _TaskCardState extends State<TaskCard> {
     }
 
     return '${d.year}-${_pad(d.month)}-${_pad(d.day)} $time';
+  }
+
+  String _formatDone() {
+    final doneAt = widget.task.doneAt!;
+    final now = DateTime.now();
+    final completedToday =
+        doneAt.year == now.year &&
+        doneAt.month == now.month &&
+        doneAt.day == now.day;
+    final time = '${_pad(doneAt.hour)}:${_pad(doneAt.minute)}';
+
+    if (completedToday) return time;
+    return '${doneAt.year}-${_pad(doneAt.month)}-${_pad(doneAt.day)} $time';
   }
 
   bool _isDueOverdue() {
