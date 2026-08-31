@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { requireAuth, type AuthVariables } from '../middleware.js';
-import { deleteTask, deleteTaskGroup, upsertTask, setTaskDone } from '../task_queries.js';
+import { deleteTask, deleteTaskGroup, getTaskStatus, upsertTask, setTaskDone } from '../task_queries.js';
 import { parseDateISOString } from '../utils.js';
 import { TaskData, AlertInput, AlertType } from '../models.js';
 
@@ -67,6 +67,22 @@ async function parseAlertsForm(body: any): Promise<TaskData | null> {
 const tasks = new Hono<{ Variables: AuthVariables }>();
 
 tasks.use(requireAuth);
+
+tasks.get('/:taskId/status', async (c) => {
+    const user = c.get('user');
+    const taskId = c.req.param('taskId');
+
+    try {
+        const { doneAt } = await getTaskStatus(user.id, taskId);
+        return c.json({ done: doneAt !== null });
+    } catch (e) {
+        const message = e instanceof Error ? e.message : 'Unknown error';
+        if (message === 'Task not found') return c.json({ error: message }, 404);
+        if (message === 'Forbidden') return c.json({ error: message }, 403);
+        console.error('[GET /api/tasks/:taskId/status] getTaskStatus failed:', e);
+        return c.json({ error: message }, 500);
+    }
+});
 
 tasks.post('/', async (c) => {
     const user = c.get('user');

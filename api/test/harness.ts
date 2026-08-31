@@ -78,8 +78,8 @@ export async function request(path: string, init?: RequestInit) {
 }
 
 export type JsonRequest = {
-    token?: string;
     method: string;
+    token?: string;
     body?: any;
     others?: RequestInit;
 }

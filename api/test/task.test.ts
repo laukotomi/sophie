@@ -100,6 +100,41 @@ describe('Task API integration', () => {
         await setTaskDone(token2, task.taskId, null);
     });
 
+    it('returns a task status to its owner and collaborators', async () => {
+        const token1 = await loginTestUser(TEST_USER1);
+        const token2 = await loginTestUser(TEST_USER2);
+        const task = await createTaskForUser(token1, {
+            collaboratorIds: [TEST_USER2.id],
+        });
+
+        await expectTaskStatus(token1, task.taskId, false);
+        await setTaskDone(token1, task.taskId, new Date());
+        await expectTaskStatus(token2, task.taskId, true);
+    });
+
+    it('does not return task status to non-collaborators', async () => {
+        const token1 = await loginTestUser(TEST_USER1);
+        const token2 = await loginTestUser(TEST_USER2);
+        const task = await createTaskForUser(token1);
+
+        const res = await requestJson(`/api/tasks/${task.taskId}/status`, {
+            method: 'GET',
+            token: token2,
+        });
+
+        expect(res.status).toBe(403);
+    });
+
+    it('returns not found for an unknown task status', async () => {
+        const token = await loginTestUser(TEST_USER1);
+        const res = await requestJson(`/api/tasks/${randomUUID()}/status`, {
+            method: 'GET',
+            token,
+        });
+
+        expect(res.status).toBe(404);
+    });
+
     it('can create a task multiple times with the same taskId', async () => {
         const token = await loginTestUser(TEST_USER1);
         const taskId = randomUUID();
@@ -121,6 +156,7 @@ async function createTaskForUser(token: string, taskData?: Partial<TaskData>) {
         alerts: [],
         recurringGroupId: null,
         timestamp: new Date(),
+        manualRepeat: false,
         ...taskData,
     };
 
@@ -176,6 +212,13 @@ async function setTaskDone(token: string, taskId: string, doneAt: Date | null) {
     } else {
         expect(updatedTask!.doneAt?.toISOString()).toBe(doneAt.toISOString());
     }
+}
+
+async function expectTaskStatus(token: string, taskId: string, done: boolean) {
+    const res = await requestJson(`/api/tasks/${taskId}/status`, { method: 'GET', token });
+
+    expect(res.status).toBe(200);
+    await expect(res.json()).resolves.toEqual({ done });
 }
 
 async function deleteTask(group: boolean, token: string, taskId: string) {

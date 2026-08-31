@@ -107,6 +107,18 @@ export async function setTaskDone(
     console.log(`SUCCESS - Task done status updated`);
 }
 
+export async function getTaskStatus(userId: string, taskId: string) {
+    const existing = await assertViewAccessIfExists(userId, taskId, {
+        doneAt: task.doneAt,
+    });
+
+    if (!existing) {
+        throw new Error('Task not found');
+    }
+
+    return existing;
+}
+
 async function assertEditAccessIfExists<TExtra extends ExtraFieldColumns = {}>(
     userId: string,
     taskId: string,
@@ -125,10 +137,15 @@ async function assertEditAccessIfExists<TExtra extends ExtraFieldColumns = {}>(
     return existing;
 }
 
-async function assertViewAccessIfExists(userId: string, taskId: string) {
+async function assertViewAccessIfExists<TExtra extends ExtraFieldColumns = {}>(
+    userId: string,
+    taskId: string,
+    extraFields: TExtra = {} as TExtra,
+) {
     const [existing] = await db
         .select({
             owner: task.owner,
+            ...extraFields,
         })
         .from(task)
         .where(eq(task.id, taskId));
