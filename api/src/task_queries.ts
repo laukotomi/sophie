@@ -1,6 +1,6 @@
 import { db } from './db/index.js';
 import { task, taskCollaborator, taskAlert } from './db/schema.js';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { TaskData } from './models.js';
 
@@ -27,10 +27,16 @@ export async function upsertTask(
         manualRepeat: taskData.manualRepeat,
     }
 
+    const owner = taskData.recurringGroupId && taskData.recurringGroupId !== taskData.taskId
+        ? (await assertViewAccess(userId, taskData.recurringGroupId, {
+            owner: task.owner
+        })).owner
+        : userId;
+
     await db.transaction(async (tx) => {
         await tx.insert(task).values({
             id: taskData.taskId,
-            owner: userId,
+            owner: owner,
             createdAt: taskData.timestamp,
             updatedAt: taskData.timestamp,
             ...taskDbData
@@ -96,27 +102,33 @@ export async function setTaskDone(
     doneAt: Date | null,
 ) {
     console.log(`START setTaskDone - userId: ${userId}, taskId: ${taskId}, doneAt: ${doneAt?.toISOString() ?? 'null'}`);
-    const existing = await assertViewAccessIfExists(userId, taskId);
+    await assertViewAccess(userId, taskId);
 
-    if (existing) {
+    if (doneAt != null) {
+        const updated = await db.update(task)
+            .set({ doneAt })
+            .where(and(eq(task.id, taskId), isNull(task.doneAt)))
+            .returning({ id: task.id });
+
+        if (updated.length === 0) {
+            throw new Error('Task already done');
+        }
+    }
+    else {
         await db.update(task)
             .set({ doneAt: doneAt })
-            .where(and(eq(task.id, taskId)));
+            .where(eq(task.id, taskId));
     }
 
     console.log(`SUCCESS - Task done status updated`);
 }
 
 export async function getTaskStatus(userId: string, taskId: string) {
-    const existing = await assertViewAccessIfExists(userId, taskId, {
+    const existing = await assertViewAccess(userId, taskId, {
         doneAt: task.doneAt,
     });
 
-    if (!existing) {
-        throw new Error('Task not found');
-    }
-
-    return existing;
+    return existing!;
 }
 
 async function assertEditAccessIfExists<TExtra extends ExtraFieldColumns = {}>(
@@ -137,7 +149,7 @@ async function assertEditAccessIfExists<TExtra extends ExtraFieldColumns = {}>(
     return existing;
 }
 
-async function assertViewAccessIfExists<TExtra extends ExtraFieldColumns = {}>(
+async function assertViewAccess<TExtra extends ExtraFieldColumns = {}>(
     userId: string,
     taskId: string,
     extraFields: TExtra = {} as TExtra,
@@ -150,7 +162,12 @@ async function assertViewAccessIfExists<TExtra extends ExtraFieldColumns = {}>(
         .from(task)
         .where(eq(task.id, taskId));
 
-    if (existing && existing.owner !== userId) {
+    if (!existing) {
+        console.error(`Task not found - taskId: ${taskId}`);
+        throw new Error('Task not found');
+    }
+
+    if (existing.owner !== userId) {
         const [collab] = await db
             .select({ id: taskCollaborator.id })
             .from(taskCollaborator)

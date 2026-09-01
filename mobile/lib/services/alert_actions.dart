@@ -1,4 +1,5 @@
 import 'package:awesome_notifications/awesome_notifications.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:sophie/events/app_navigate_to_screen_event.dart';
 import 'package:sophie/events/task_already_done_event.dart';
@@ -43,11 +44,20 @@ class AlertActions {
       final backendClient = BackendClient(
         baseUrl: Storage.serverUrl!,
         token: Storage.authToken!,
+        timeout: const Duration(seconds: 4),
       );
-      final isDoneAlready = await backendClient.task.isTaskDone(taskId);
-      if (isDoneAlready) {
-        await TaskEventBus.instance.emit(TaskAlreadyDoneEvent(taskId: taskId));
-        return;
+      try {
+        final isDoneAlready = await backendClient.task.isTaskDone(taskId);
+        if (isDoneAlready) {
+          await TaskEventBus.instance.emit(
+            TaskAlreadyDoneEvent(taskId: taskId),
+          );
+          return;
+        }
+      } catch (e) {
+        if (!kDebugMode) {
+          debugPrint('Error checking if task is done: $e');
+        }
       }
     }
 

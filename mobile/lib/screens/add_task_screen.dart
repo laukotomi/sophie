@@ -190,6 +190,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
         dueAt: _dueAt,
         rrule: _rrule.isNotEmpty ? _rrule : null,
         manualRepeat: _manualRepeat,
+        isOwner: widget.existingTask?.isOwner ?? true,
       );
 
       await TaskEventBus.instance.emit(event);

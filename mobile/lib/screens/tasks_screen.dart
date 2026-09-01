@@ -147,6 +147,9 @@ class _TasksScreenState extends State<TasksScreen> {
       }
       await Storage.taskEvents.removeEvent(event.eventId);
       _markSyncSuccess();
+    } on NotFoundException {
+      await Storage.taskEvents.removeEvent(event.eventId);
+      _markSyncSuccess();
     } catch (e) {
       await Storage.taskEvents.addOrUpdateEvent(event);
       await _handleSyncError(e);

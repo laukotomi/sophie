@@ -214,7 +214,7 @@ class AlertNotifications {
   }
 
   static List<Alert> _getSharedTaskAlerts(Task task) {
-    return [Alert.relative(const Duration(minutes: 30), AlertType.gentle)];
+    return [Alert.relative(const Duration(minutes: 30), AlertType.silent)];
   }
 
   /// Resolves the absolute fire time from an alert definition.

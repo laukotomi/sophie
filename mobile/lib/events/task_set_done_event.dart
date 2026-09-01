@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:rrule/rrule.dart';
 import 'package:sophie/events/task_saved_event.dart';
+import 'package:sophie/events/task_already_done_event.dart';
 import 'package:sophie/main.dart';
 import 'package:sophie/models/task.dart';
 import 'package:sophie/services/alert_notifications.dart';
@@ -98,6 +99,7 @@ class TaskSetDoneEvent extends TaskEvent {
           recurringGroupId: task.recurringGroupId,
           manualRepeat: task.manualRepeat,
           taskId: null,
+          isOwner: task.isOwner,
         );
 
         if (!context.mounted) return;
@@ -108,7 +110,12 @@ class TaskSetDoneEvent extends TaskEvent {
 
   @override
   Future onSync(List<Task> tasks, Function setState) async {
-    await getIt<BackendTask>().setTaskDone(taskId, doneAt);
+    try {
+      await getIt<BackendTask>().setTaskDone(taskId, doneAt);
+    } on TaskAlreadyDoneException {
+      await TaskEventBus.instance.emit(TaskAlreadyDoneEvent(taskId: taskId));
+      return;
+    }
     await nextTaskEvent?.sync(tasks, setState);
   }
 

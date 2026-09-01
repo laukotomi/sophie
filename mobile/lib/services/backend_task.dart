@@ -1,8 +1,13 @@
 import 'package:http/http.dart' as http;
 import 'package:sophie/events/task_saved_event.dart';
+import 'package:sophie/services/backend.dart';
 import 'dart:convert';
 
 import 'package:sophie/utils/time_utils.dart';
+
+class TaskAlreadyDoneException implements Exception {
+  const TaskAlreadyDoneException();
+}
 
 class BackendTask {
   final Duration timeout;
@@ -30,6 +35,12 @@ class BackendTask {
         .timeout(timeout);
 
     await checkUnauthorized(response.statusCode);
+    if (response.statusCode == 404) {
+      throw const NotFoundException();
+    }
+    if (response.statusCode == 409) {
+      throw const TaskAlreadyDoneException();
+    }
     if (response.statusCode != 204) {
       throw Exception('Failed to update task: ${response.statusCode}');
     }

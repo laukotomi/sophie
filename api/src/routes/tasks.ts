@@ -98,6 +98,8 @@ tasks.post('/', async (c) => {
     } catch (e) {
         console.error('[POST /api/tasks] createTask failed:', e);
         const message = e instanceof Error ? e.message : 'Unknown error';
+        if (message === 'Task not found') return c.json({ error: message }, 404);
+        if (message === 'Forbidden') return c.json({ error: message }, 403);
         return c.json({ error: message }, 500);
     }
 
@@ -154,6 +156,7 @@ tasks.patch('/', async (c) => {
         const message = e instanceof Error ? e.message : 'Unknown error';
         if (message === 'Task not found') return c.json({ error: message }, 404);
         if (message === 'Forbidden') return c.json({ error: message }, 403);
+        if (message === 'Task already done') return c.json({ error: message }, 409);
         return c.json({ error: message }, 500);
     }
 

@@ -23,6 +23,7 @@ class TaskSavedEvent extends TaskEvent {
   final List<String> collaboratorIds;
   final List<Alert> alerts;
   final bool manualRepeat;
+  final bool isOwner;
 
   TaskSavedEvent({
     required String? taskId,
@@ -33,6 +34,7 @@ class TaskSavedEvent extends TaskEvent {
     required this.collaboratorIds,
     required this.alerts,
     required this.manualRepeat,
+    required this.isOwner,
     String? recurringGroupId,
     bool? isNew,
   }) {
@@ -60,6 +62,7 @@ class TaskSavedEvent extends TaskEvent {
       'isNew': isNew,
       'recurringGroupId': recurringGroupId,
       'manualRepeat': manualRepeat,
+      'isOwner': isOwner,
     };
   }
 
@@ -79,6 +82,7 @@ class TaskSavedEvent extends TaskEvent {
       isNew: m['isNew'] as bool,
       recurringGroupId: m['recurringGroupId'] as String?,
       manualRepeat: m['manualRepeat'] as bool? ?? false,
+      isOwner: m['isOwner'] as bool? ?? true,
     );
   }
 
@@ -124,7 +128,7 @@ class TaskSavedEvent extends TaskEvent {
           doneAt: null,
           createdAt: DateTime.now(),
           updatedAt: DateTime.now(),
-          isOwner: true,
+          isOwner: isOwner,
           collaborators: collaboratorIds,
           alerts: alerts,
           recurringGroupId: recurringGroupId,

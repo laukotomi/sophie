@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { randomUUID } from 'crypto';
+import { randomUUID } from 'node:crypto';
 import { loginTestUser, requestJson, TEST_USER1, TEST_USER2 } from './harness';
 import { count, eq } from 'drizzle-orm';
 import { task as taskTable } from '../src/db/schema';
@@ -69,13 +69,14 @@ describe('Task API integration', () => {
     });
 
     it('can delete its own task group', async () => {
-        const groupName = 'group';
         const token = await loginTestUser(TEST_USER1);
+        const taskId = randomUUID();
         const task = await createTaskForUser(token, {
-            recurringGroupId: groupName,
+            taskId,
+            recurringGroupId: taskId,
         });
         await createTaskForUser(token, {
-            recurringGroupId: groupName,
+            recurringGroupId: taskId,
         });
 
         await deleteTask(true, token, task.taskId);
@@ -98,6 +99,70 @@ describe('Task API integration', () => {
 
         await setTaskDone(token2, task.taskId, new Date());
         await setTaskDone(token2, task.taskId, null);
+    });
+
+    it('keeps the owner when a collaborator creates the next recurring task', async () => {
+        const token1 = await loginTestUser(TEST_USER1);
+        const token2 = await loginTestUser(TEST_USER2);
+        const taskId = randomUUID();
+        const task = await createTaskForUser(token1, {
+            taskId,
+            recurringGroupId: taskId,
+            collaboratorIds: [TEST_USER2.id],
+        }, TEST_USER1.id);
+
+        await createTaskForUser(token2, {
+            recurringGroupId: task.taskId,
+            collaboratorIds: [TEST_USER2.id],
+        }, TEST_USER1.id);
+    });
+
+    it('rejects creating the next recurring task without collaborator access', async () => {
+        const token1 = await loginTestUser(TEST_USER1);
+        const token2 = await loginTestUser(TEST_USER2);
+        const taskId = randomUUID();
+        const task = await createTaskForUser(token1, {
+            taskId,
+            recurringGroupId: taskId,
+        });
+        const nextTask = buildTaskData({
+            recurringGroupId: task.taskId,
+        });
+
+        const res = await requestJson('/api/tasks', {
+            method: 'POST',
+            token: token2,
+            body: nextTask,
+        });
+
+        expect(res.status).toBe(403);
+    });
+
+    it('rejects marking an already completed task done again', async () => {
+        const token = await loginTestUser(TEST_USER1);
+        const task = await createTaskForUser(token);
+
+        await setTaskDone(token, task.taskId, new Date());
+        const res = await requestJson('/api/tasks', {
+            method: 'PATCH',
+            token,
+            body: { taskId: task.taskId, doneAt: new Date().toISOString() },
+        });
+
+        expect(res.status).toBe(409);
+        await expect(res.json()).resolves.toEqual({ error: 'Task already done' });
+    });
+
+    it('returns not found when marking a missing task done', async () => {
+        const token = await loginTestUser(TEST_USER1);
+        const res = await requestJson('/api/tasks', {
+            method: 'PATCH',
+            token,
+            body: { taskId: randomUUID(), doneAt: new Date().toISOString() },
+        });
+
+        expect(res.status).toBe(404);
+        await expect(res.json()).resolves.toEqual({ error: 'Task not found' });
     });
 
     it('returns a task status to its owner and collaborators', async () => {
@@ -145,8 +210,8 @@ describe('Task API integration', () => {
     });
 });
 
-async function createTaskForUser(token: string, taskData?: Partial<TaskData>) {
-    const task: TaskData = {
+function buildTaskData(taskData?: Partial<TaskData>): TaskData {
+    return {
         taskId: randomUUID(),
         text: 'hello',
         rrule: null,
@@ -159,6 +224,10 @@ async function createTaskForUser(token: string, taskData?: Partial<TaskData>) {
         manualRepeat: false,
         ...taskData,
     };
+}
+
+async function createTaskForUser(token: string, taskData?: Partial<TaskData>, expectedOwner?: string) {
+    const task = buildTaskData(taskData);
 
     const res = await requestJson('/api/tasks', {
         method: 'POST',
@@ -182,6 +251,9 @@ async function createTaskForUser(token: string, taskData?: Partial<TaskData>) {
     expect(insertedTask!.color).toBe(task.color);
     expect(insertedTask!.dueAt).toBe(task.dueAt);
     expect(insertedTask!.recurringGroupId).toBe(task.recurringGroupId);
+    if (expectedOwner !== undefined) {
+        expect(insertedTask!.owner).toBe(expectedOwner);
+    }
     expect(new Date(insertedTask!.createdAt).toISOString()).toBe(task.timestamp.toISOString());
 
     return task;

@@ -16,12 +16,16 @@ class UnauthorizedException implements Exception {
 }
 
 class BackendClient {
-  static const _timeout = Duration(seconds: 10);
+  final Duration _timeout;
 
   final String baseUrl;
   String? _token;
 
-  BackendClient({required this.baseUrl, this._token});
+  BackendClient({
+    required this.baseUrl,
+    this._token,
+    this._timeout = const Duration(seconds: 10),
+  });
 
   Future _checkUnauthorized(int statusCode) async {
     if (statusCode == 401) {
