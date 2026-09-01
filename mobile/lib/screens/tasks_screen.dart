@@ -62,16 +62,33 @@ class _TasksScreenState extends State<TasksScreen> {
           _safeSetState(() => _pendingSyncs++);
         } else if (event.type == CheckForChangesType.result) {
           bool hasChanges = false;
+          final added = <Task>[];
+          final updated = <Task>[];
+          final removed = <Task>[];
+
           _safeSetState(() {
             _pendingSyncs--;
 
             if (event.data != null) {
-              hasChanges = ListUtils.syncLists(widget.tasks, event.data!.tasks);
+              hasChanges = ListUtils.syncLists(
+                widget.tasks,
+                event.data!.tasks,
+                onAdd: added.add,
+                onUpdate: (_, newTask) => updated.add(newTask),
+                onRemove: removed.add,
+              );
             }
           });
 
           if (hasChanges) {
-            await AlertNotifications.refreshNotifications(event.data!.tasks);
+            for (final task in removed) {
+              await AlertNotifications.cancelForTask(task.id);
+            }
+
+            for (final task in [...added, ...updated]) {
+              await AlertNotifications.scheduleAlertsForTask(task);
+            }
+
             await _pushTasksToWidget();
           }
         }
