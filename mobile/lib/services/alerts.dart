@@ -24,7 +24,7 @@ class Alerts {
   }
 
   static Future<(bool notificationGranted, bool alarmGranted)>
-  _requestPermissions(List<AlertType> alertTypes) async {
+  requestPermissions(List<AlertType> alertTypes) async {
     final notificationStatus = await Permission.notification.request();
     if (Platform.isAndroid) {
       await Permission.scheduleExactAlarm.request();
@@ -43,25 +43,24 @@ class Alerts {
     await AwesomeNotifications().cancelAll();
   }
 
-  static Future<ScheduledNotification> setAlertAt({
-    required int alarmId,
-    required DateTime fireAt,
-    required String taskId,
-    required String text,
+  static Future<void> setAlertAt({
+    required ScheduledNotification notification,
     required Settings settings,
-    required List<AlertType> alertTypes,
-    required bool manualRepeat,
-    required bool muted,
   }) async {
-    final (notificationGranted, alarmGranted) = await _requestPermissions(
+    final alertTypes = _getAlertTypeList(notification.alertType);
+
+    final (notificationGranted, alarmGranted) = await requestPermissions(
       alertTypes,
     );
-    await cancelByAlarmId(alarmId);
+    await cancelByAlarmId(notification.id);
+    notification.active = false;
 
-    if (alertTypes.contains(AlertType.alarm) && !muted && alarmGranted) {
+    if (alertTypes.contains(AlertType.alarm) &&
+        !notification.muted &&
+        alarmGranted) {
       final alarmSettings = AlarmSettings(
-        id: alarmId,
-        dateTime: fireAt,
+        id: notification.id,
+        dateTime: notification.scheduledDateTime,
         assetAudioPath: settings.alarmSound.path,
         loopAudio: true,
         vibrate: false,
@@ -74,7 +73,7 @@ class Alerts {
         ),
         notificationSettings: NotificationSettings(
           title: 'Sophie',
-          body: text,
+          body: notification.body,
           stopButton: 'Stop the alarm',
           icon: 'notification_icon',
           iconColor: Color(0xff862778),
@@ -89,16 +88,17 @@ class Alerts {
         notificationGranted) {
       await AwesomeNotifications().createNotification(
         content: NotificationContent(
-          id: alarmId,
-          channelKey: alertTypes.contains(AlertType.gentle)
+          id: _awesomeNotificationId(notification.id),
+          channelKey:
+              alertTypes.contains(AlertType.gentle) && !notification.muted
               ? _gentleNotificationKey
               : _silentNotificationKey,
           title: 'Sophie',
-          body: text,
+          body: notification.body,
           payload: {
-            'alarmId': '$alarmId',
-            'taskId': taskId,
-            'manualRepeat': manualRepeat.toString(),
+            'alarmId': '${notification.id}',
+            'taskId': notification.taskId,
+            'manualRepeat': notification.manualRepeat.toString(),
           },
           autoDismissible: false,
           wakeUpScreen: true,
@@ -106,34 +106,18 @@ class Alerts {
           actionType: ActionType.DisabledAction,
         ),
         schedule: NotificationCalendar.fromDate(
-          date: fireAt.add(Duration(seconds: 1)),
+          date: notification.scheduledDateTime.add(Duration(seconds: 1)),
           allowWhileIdle: true,
           preciseAlarm: true,
         ),
-        actionButtons: AlertActions.getActionButtons(manualRepeat),
+        actionButtons: AlertActions.getActionButtons(notification.manualRepeat),
       );
     }
-
-    return ScheduledNotification(
-      id: alarmId,
-      scheduledDateTime: fireAt,
-      body: text,
-      muted: muted,
-      taskId: taskId,
-      manualRepeat: manualRepeat,
-    );
   }
 
-  static Future cancelByAlarmId(
-    int alarmId, {
-    List<AlertType> alertTypes = const [
-      AlertType.alarm,
-      AlertType.gentle,
-      AlertType.silent,
-    ],
-  }) async {
+  static Future cancelByAlarmId(int alarmId, {AlertType? alertType}) async {
     try {
-      if (alertTypes.contains(AlertType.alarm)) {
+      if (alertType == null || alertType == AlertType.alarm) {
         await Alarm.stop(alarmId);
       }
     } catch (_) {
@@ -141,9 +125,8 @@ class Alerts {
     }
 
     try {
-      if (alertTypes.contains(AlertType.gentle) ||
-          alertTypes.contains(AlertType.silent)) {
-        await AwesomeNotifications().cancel(alarmId);
+      if (alertType == null || alertType != AlertType.alarm) {
+        await AwesomeNotifications().cancel(_awesomeNotificationId(alarmId));
       }
     } catch (_) {
       // Ignore errors if the notification was already dismissed.
@@ -179,4 +162,14 @@ class Alerts {
       onNotificationDisplayedMethod: AlertActions.onNotificationDisplayed,
     );
   }
+
+  static List<AlertType> _getAlertTypeList(AlertType type) {
+    return switch (type) {
+      AlertType.alarm => [AlertType.alarm, AlertType.silent],
+      AlertType.gentle => [AlertType.gentle],
+      AlertType.silent => [AlertType.silent],
+    };
+  }
+
+  static int _awesomeNotificationId(int alarmId) => 0x40000000 | alarmId;
 }

@@ -79,6 +79,7 @@ class TaskSetDoneEvent extends TaskEvent {
 
     setState(() {
       task.doneAt = doneAt;
+      task.updatedAt = DateTime.now();
       TaskUtils.sortTasks(tasks);
     });
 

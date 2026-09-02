@@ -36,19 +36,18 @@ class AlertNotifications {
           ? '${TimeUtils.formatHm(task.dueAt!)} ${task.text}'
           : task.text;
 
-      final notification = await Alerts.setAlertAt(
-        alarmId: alarmId,
-        fireAt: fireAt,
-        taskId: task.id,
-        text: text,
-        settings: settings,
-        alertTypes: _getAlertTypeList(alert.type),
-        manualRepeat: task.manualRepeat,
+      final notification = ScheduledNotification(
+        id: alarmId,
+        body: text,
+        scheduledDateTime: fireAt,
         muted: muted,
+        taskId: task.id,
+        manualRepeat: task.manualRepeat,
+        alertType: alert.type,
+        rescheduled: rescheduledAt != null,
       );
 
-      notification.alertType = alert.type;
-      notification.rescheduled = rescheduledAt != null;
+      await Alerts.setAlertAt(notification: notification, settings: settings);
       notifications.add(notification);
     }
 
@@ -70,38 +69,33 @@ class AlertNotifications {
       throw Exception('No alert found for taskId=$taskId, alarmId=$alarmId');
     }
 
-    await Alerts.cancelByAlarmId(
-      alarmId,
-      alertTypes: _getAlertTypeList(alert.alertType),
-    );
+    await Alerts.cancelByAlarmId(alarmId);
     final settings = Storage.getSettings() ?? Settings();
 
-    final muted =
+    alert.muted =
         Storage.mutedUntil != null && !fireAt.isAfter(Storage.mutedUntil!);
+    alert.rescheduled = true;
+    alert.scheduledDateTime = fireAt;
 
-    final notification = await Alerts.setAlertAt(
-      alarmId: alarmId,
-      fireAt: fireAt,
-      taskId: taskId,
-      text: alert.body,
-      settings: settings,
-      alertTypes: _getAlertTypeList(alert.alertType),
-      manualRepeat: alert.manualRepeat,
-      muted: muted,
-    );
+    await Alerts.setAlertAt(notification: alert, settings: settings);
 
-    notification.rescheduled = true;
-    notification.active = false;
-    await Storage.updateTaskAlerts([notification]);
+    await Storage.updateTaskAlerts([alert]);
   }
 
   static Future refreshNotifications(List<Task> freshTasks) async {
-    final alerts = Storage.getAllScheduledNotifications();
+    Map<int, DateTime> rescheduledAlarms = {};
 
-    Map<int, DateTime> rescheduledAlarms = {
-      for (final a in alerts.where((a) => a.rescheduled))
-        a.id: a.scheduledDateTime,
-    };
+    try {
+      final alerts = Storage.getAllScheduledNotifications();
+
+      rescheduledAlarms = {
+        for (final a in alerts.where((a) => a.rescheduled))
+          a.id: a.scheduledDateTime,
+      };
+    } catch (_) {
+      // If we fail to load the existing alerts, we will just clear all and
+      // reschedule from scratch.
+    }
 
     await Alerts.clear();
     Map<String, List<ScheduledNotification>> taskAlertsMap = {};
@@ -125,19 +119,13 @@ class AlertNotifications {
   static Future cancelForTask(String taskId, {bool save = true}) async {
     final alerts = Storage.getTaskAlerts(taskId);
     for (final alert in alerts) {
-      await Alerts.cancelByAlarmId(
-        alert.id,
-        alertTypes: _getAlertTypeList(alert.alertType),
-      );
+      await Alerts.cancelByAlarmId(alert.id);
     }
     if (save) await Storage.removeTaskAlerts(taskId);
   }
 
   static Future cancelAlarm(ScheduledNotification alarm) async {
-    await Alerts.cancelByAlarmId(
-      alarm.id,
-      alertTypes: _getAlertTypeList(alarm.alertType),
-    );
+    await Alerts.cancelByAlarmId(alarm.id);
     await Storage.removeTaskAlert(alarm.taskId, alarm.id);
   }
 
@@ -153,21 +141,10 @@ class AlertNotifications {
         continue;
       }
 
-      await Alerts.cancelByAlarmId(
-        alert.id,
-        alertTypes: _getAlertTypeList(alert.alertType),
-      );
-      await Alerts.setAlertAt(
-        alarmId: alert.id,
-        fireAt: alert.scheduledDateTime,
-        taskId: alert.taskId,
-        text: alert.body,
-        settings: settings,
-        alertTypes: [AlertType.silent],
-        manualRepeat: alert.manualRepeat,
-        muted: true,
-      );
+      await Alerts.cancelByAlarmId(alert.id);
+
       alert.muted = true;
+      await Alerts.setAlertAt(notification: alert, settings: settings);
       updated.add(alert);
     }
 
@@ -184,33 +161,15 @@ class AlertNotifications {
     for (final alert in alerts) {
       if (!alert.muted || alert.alertType == AlertType.silent) continue;
 
-      await Alerts.cancelByAlarmId(alert.id, alertTypes: [AlertType.silent]);
-      await Alerts.setAlertAt(
-        alarmId: alert.id,
-        fireAt: alert.scheduledDateTime,
-        taskId: alert.taskId,
-        text: alert.body,
-        settings: settings,
-        alertTypes: _getAlertTypeList(alert.alertType),
-        manualRepeat: alert.manualRepeat,
-        muted: false,
-      );
-
+      await Alerts.cancelByAlarmId(alert.id);
       alert.muted = false;
+      await Alerts.setAlertAt(notification: alert, settings: settings);
       updated.add(alert);
     }
 
     if (updated.isNotEmpty) {
       await Storage.updateTaskAlerts(updated);
     }
-  }
-
-  static List<AlertType> _getAlertTypeList(AlertType type) {
-    return switch (type) {
-      AlertType.alarm => [AlertType.alarm, AlertType.silent],
-      AlertType.gentle => [AlertType.gentle],
-      AlertType.silent => [AlertType.silent],
-    };
   }
 
   static List<Alert> _getSharedTaskAlerts(Task task) {
@@ -232,9 +191,9 @@ class AlertNotifications {
   /// (Dart's built-in hashCode is NOT stable across restarts, so we use djb2.)
   static int _notifId(String taskId, int alertIndex) {
     var h = 5381;
-    for (final c in taskId.codeUnits) {
-      h = (((h << 5) + h) ^ c) & 0x7FFFFFFF;
+    for (final c in '$taskId:$alertIndex'.codeUnits) {
+      h = (((h << 5) + h) ^ c) & 0x3FFFFFFF;
     }
-    return h + alertIndex;
+    return h;
   }
 }

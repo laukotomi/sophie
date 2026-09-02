@@ -22,7 +22,7 @@ class ListUtils {
         hasChanges = true;
       } else {
         final localItem = localList[localIndex];
-        if (!localItem.updatedAt.isAtSameMomentAs(backendItem.updatedAt)) {
+        if (localItem.updatedAt.isBefore(backendItem.updatedAt)) {
           localList[localIndex] = backendItem;
           onUpdate?.call(localItem, backendItem);
           hasChanges = true;

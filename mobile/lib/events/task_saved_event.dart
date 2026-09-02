@@ -115,7 +115,8 @@ class TaskSavedEvent extends TaskEvent {
           ..text = text
           ..recurringGroupId = recurringGroupId
           ..manualRepeat = manualRepeat
-          ..doneAt = doneAt;
+          ..doneAt = doneAt
+          ..updatedAt = DateTime.now();
       });
     } else {
       setState(() {

@@ -4,6 +4,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:get_it/get_it.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
+import 'package:sophie/models/alert.dart';
 import 'package:sophie/services/alerts.dart';
 import 'package:sophie/services/backend.dart';
 import 'package:sophie/screens/home_screen.dart';
@@ -63,6 +64,8 @@ class _MainAppState extends State<MainApp> {
       getIt.registerSingleton(client.note);
       getIt.registerSingleton(client.task);
       getIt.registerSingleton(client.noteFile);
+
+      await Alerts.requestPermissions([AlertType.silent]);
     }
 
     setState(() {

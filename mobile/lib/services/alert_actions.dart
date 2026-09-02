@@ -5,6 +5,7 @@ import 'package:sophie/events/app_navigate_to_screen_event.dart';
 import 'package:sophie/events/task_already_done_event.dart';
 import 'package:sophie/events/task_set_done_event.dart';
 import 'package:sophie/main.dart';
+import 'package:sophie/models/alert.dart';
 import 'package:sophie/models/app_screen.dart';
 import 'package:sophie/screens/snooze_picker_screen.dart';
 import 'package:sophie/services/alert_notifications.dart';
@@ -35,38 +36,17 @@ class AlertActions {
       return;
     }
 
-    final task = Storage.getDashboardData()!.tasks.firstWhere(
-      (t) => t.id == taskId,
-    );
-    if (task.collaborators.isNotEmpty &&
-        Storage.authToken != null &&
-        Storage.authToken!.isNotEmpty) {
-      final backendClient = BackendClient(
-        baseUrl: Storage.serverUrl!,
-        token: Storage.authToken!,
-        timeout: const Duration(seconds: 4),
-      );
-      try {
-        final isDoneAlready = await backendClient.task.isTaskDone(taskId);
-        if (isDoneAlready) {
-          await TaskEventBus.instance.emit(
-            TaskAlreadyDoneEvent(taskId: taskId),
-          );
-          return;
-        }
-      } catch (e) {
-        if (!kDebugMode) {
-          debugPrint('Error checking if task is done: $e');
-        }
-      }
+    if (await isTaskAlreadyDone(taskId)) {
+      await AlertNotifications.cancelForTask(taskId);
+      await TaskEventBus.instance.emit(TaskAlreadyDoneEvent(taskId: taskId));
+      return;
     }
+
+    await AppEventBus.instance.emit(AppNavigateToScreenEvent(AppScreen.tasks));
 
     switch (action.buttonKeyPressed) {
       case _doneActionKey:
         await AlertNotifications.cancelForTask(taskId);
-        await AppEventBus.instance.emit(
-          AppNavigateToScreenEvent(AppScreen.tasks),
-        );
         await TaskEventBus.instance.emit(
           TaskSetDoneEvent(doneAt: DateTime.now(), taskId: taskId),
         );
@@ -75,9 +55,6 @@ class AlertActions {
 
       case _snoozeActionKey:
         await Storage.addSnoozePending(alarmId, taskId, action.body!);
-        await AppEventBus.instance.emit(
-          AppNavigateToScreenEvent(AppScreen.tasks),
-        );
         await navigatorKey.currentState?.push(
           MaterialPageRoute(
             builder: (_) => SnoozePickerScreen(
@@ -95,9 +72,9 @@ class AlertActions {
   static Future onNotificationDisplayed(
     ReceivedNotification notification,
   ) async {
-    final notificationId = notification.id;
+    final alarmId = int.tryParse(notification.payload?['alarmId'] ?? '');
     final taskId = notification.payload?['taskId'];
-    if (notificationId == null || taskId == null) return;
+    if (alarmId == null || taskId == null) return;
 
     await Storage.init();
     await Alerts.init();
@@ -108,7 +85,7 @@ class AlertActions {
       await AlertNotifications.cancelAlarm(alert);
     }
 
-    final alert = taskAlerts.firstWhere((a) => a.id == notificationId);
+    final alert = taskAlerts.firstWhere((a) => a.id == alarmId);
     alert.active = true;
     await Storage.updateTaskAlerts(taskAlerts);
   }
@@ -155,5 +132,30 @@ class AlertActions {
         autoDismissible: false,
       ),
     ];
+  }
+
+  static Future<bool> isTaskAlreadyDone(String taskId) async {
+    final task = Storage.getDashboardData()!.tasks.firstWhere(
+      (t) => t.id == taskId,
+    );
+    if (task.collaborators.isNotEmpty &&
+        Storage.authToken != null &&
+        Storage.authToken!.isNotEmpty) {
+      final backendClient = BackendClient(
+        baseUrl: Storage.serverUrl!,
+        token: Storage.authToken!,
+        timeout: const Duration(seconds: 4),
+      );
+      try {
+        final isDoneAlready = await backendClient.task.isTaskDone(taskId);
+        return isDoneAlready;
+      } catch (e) {
+        if (!kDebugMode) {
+          debugPrint('Error checking if task is done: $e');
+        }
+      }
+    }
+
+    return false;
   }
 }

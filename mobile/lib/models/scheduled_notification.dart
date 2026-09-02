@@ -3,12 +3,12 @@ import 'package:sophie/models/alert.dart';
 class ScheduledNotification {
   final int id;
   final String body;
-  final DateTime scheduledDateTime;
   final String taskId;
   final bool manualRepeat;
-  late final AlertType alertType;
+  final AlertType alertType;
+  DateTime scheduledDateTime;
   bool muted;
-  bool rescheduled = false;
+  bool rescheduled;
   bool active = false;
 
   ScheduledNotification({
@@ -18,21 +18,21 @@ class ScheduledNotification {
     required this.muted,
     required this.taskId,
     required this.manualRepeat,
-    this.rescheduled = false,
+    required this.alertType,
+    required this.rescheduled,
   });
 
   factory ScheduledNotification.fromJson(Map<String, dynamic> m) =>
       ScheduledNotification(
-          id: m['id'] as int,
-          body: m['body'] as String,
-          scheduledDateTime: DateTime.parse(m['scheduledDateTime'] as String),
-          muted: m['muted'] as bool,
-          taskId: m['taskId'] as String,
-          rescheduled: m['rescheduled'] as bool,
-          manualRepeat: m['manualRepeat'] as bool? ?? false,
-        )
-        ..alertType = AlertType.fromJson(m['alertType'] as String)
-        ..active = m['active'] as bool? ?? false;
+        id: m['id'] as int,
+        body: m['body'] as String,
+        scheduledDateTime: DateTime.parse(m['scheduledDateTime'] as String),
+        muted: m['muted'] as bool,
+        taskId: m['taskId'] as String,
+        rescheduled: m['rescheduled'] as bool,
+        manualRepeat: m['manualRepeat'] as bool? ?? false,
+        alertType: AlertType.fromJson(m['alertType'] as String),
+      )..active = m['active'] as bool? ?? false;
 
   Map<String, dynamic> toJson() => {
     'id': id,
