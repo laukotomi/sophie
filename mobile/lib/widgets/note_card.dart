@@ -142,7 +142,7 @@ class _NoteCardState extends State<NoteCard> {
     }
   }
 
-  Future _openEdit(BuildContext ctx) async {
+  Future<void> _openEdit(BuildContext ctx) async {
     if (_acquiringLock) return;
     setState(() => _acquiringLock = true);
 

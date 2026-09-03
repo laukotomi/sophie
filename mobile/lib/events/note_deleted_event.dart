@@ -19,7 +19,7 @@ class NoteDeletedEvent extends NoteEvent {
       NoteDeletedEvent(m['noteId'] as String);
 
   @override
-  Future onApply(
+  Future<void> onApply(
     BuildContext context,
     List<Note> notes,
     Function setState,
@@ -30,7 +30,7 @@ class NoteDeletedEvent extends NoteEvent {
   }
 
   @override
-  Future onSync(List<Note> notes, Function setState) async {
+  Future<void> onSync(List<Note> notes, Function setState) async {
     await getIt<BackendNote>().deleteNote(noteId);
   }
 }

@@ -6,7 +6,7 @@ import 'package:sophie/services/backend.dart';
 import 'package:sophie/services/storage.dart';
 
 class LoginScreen extends StatefulWidget {
-  final Future Function(String token, String serverUrl) onLoggedIn;
+  final Future<void> Function(String token, String serverUrl) onLoggedIn;
 
   const LoginScreen({super.key, required this.onLoggedIn});
 
@@ -42,7 +42,7 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  Future _submit() async {
+  Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() {
@@ -72,7 +72,7 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  Future _enterOfflineMode() async {
+  Future<void> _enterOfflineMode() async {
     if (!mounted) return;
 
     final confirmed = await showDialog<bool>(

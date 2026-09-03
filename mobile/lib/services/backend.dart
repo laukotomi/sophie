@@ -27,7 +27,7 @@ class BackendClient {
     this._timeout = const Duration(seconds: 10),
   });
 
-  Future _checkUnauthorized(int statusCode) async {
+  Future<void> _checkUnauthorized(int statusCode) async {
     if (statusCode == 401) {
       await AppEventBus.instance.emit(AppLogoutEvent());
       throw const UnauthorizedException();

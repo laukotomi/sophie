@@ -30,7 +30,7 @@ class _AlertManagerScreenState extends State<AlertManagerScreen> {
     return alerts;
   }
 
-  Future _confirmCancelAlert(ScheduledNotification entry) async {
+  Future<void> _confirmCancelAlert(ScheduledNotification entry) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -65,7 +65,7 @@ class _AlertManagerScreenState extends State<AlertManagerScreen> {
     }
   }
 
-  Future _openSnoozePicker(ScheduledNotification entry) async {
+  Future<void> _openSnoozePicker(ScheduledNotification entry) async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => SnoozePickerScreen(
@@ -83,7 +83,7 @@ class _AlertManagerScreenState extends State<AlertManagerScreen> {
     }
   }
 
-  Future _mute() async {
+  Future<void> _mute() async {
     final picked = await showTimePicker(
       context: context,
       initialTime: const TimeOfDay(hour: 1, minute: 0),
@@ -117,7 +117,7 @@ class _AlertManagerScreenState extends State<AlertManagerScreen> {
     }
   }
 
-  Future _cancelMute() async {
+  Future<void> _cancelMute() async {
     setState(() => _loading = true);
     try {
       await Storage.clearMutedUntil();

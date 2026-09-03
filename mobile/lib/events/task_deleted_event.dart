@@ -24,7 +24,7 @@ class TaskDeletedEvent extends TaskEvent {
   }
 
   @override
-  Future onApply(
+  Future<void> onApply(
     BuildContext context,
     List<Task> tasks,
     Function setState,
@@ -38,7 +38,7 @@ class TaskDeletedEvent extends TaskEvent {
   }
 
   @override
-  Future onSync(List<Task> tasks, Function setState) async {
+  Future<void> onSync(List<Task> tasks, Function setState) async {
     await getIt<BackendTask>().deleteTask(taskId);
   }
 }

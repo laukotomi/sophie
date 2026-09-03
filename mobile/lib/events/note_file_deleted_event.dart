@@ -27,7 +27,7 @@ class NoteFileDeletedEvent extends NoteEvent {
       );
 
   @override
-  Future onApply(
+  Future<void> onApply(
     BuildContext context,
     List<Note> notes,
     Function setState,
@@ -39,7 +39,7 @@ class NoteFileDeletedEvent extends NoteEvent {
   }
 
   @override
-  Future onSync(List<Note> notes, Function setState) async {
+  Future<void> onSync(List<Note> notes, Function setState) async {
     await getIt<BackendNoteFile>().deleteFile(fileId!);
   }
 }

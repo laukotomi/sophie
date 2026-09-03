@@ -19,7 +19,7 @@ class _TestNoteEvent extends NoteEvent {
 
   @override
   // ignore: avoid_types_as_parameter_names
-  Future onApply(
+  Future<void> onApply(
     BuildContext context,
     List<Note> items,
     Function setState,
@@ -28,7 +28,7 @@ class _TestNoteEvent extends NoteEvent {
   }
 
   @override
-  Future onSync(List<Note> items, Function setState) async {
+  Future<void> onSync(List<Note> items, Function setState) async {
     syncCalls++;
     if (syncDelay > Duration.zero) {
       await Future<void>.delayed(syncDelay);

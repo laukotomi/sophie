@@ -6,21 +6,21 @@ class AppEventBus {
   static final AppEventBus instance = AppEventBus._();
   AppEventBus._();
 
-  final _handlers = <Future Function(AppEvent)>[];
+  final _handlers = <Future<void> Function(AppEvent)>[];
 
-  AppEventSubscription listen(Future Function(AppEvent) handler) {
+  AppEventSubscription listen(Future<void> Function(AppEvent) handler) {
     _handlers.add(handler);
     return AppEventSubscription._(_handlers, handler);
   }
 
-  Future emit(AppEvent event) async {
+  Future<void> emit(AppEvent event) async {
     await Future.wait(_handlers.map((h) => h(event)));
   }
 }
 
 class AppEventSubscription {
-  final List<Future Function(AppEvent)> _handlers;
-  final Future Function(AppEvent) _handler;
+  final List<Future<void> Function(AppEvent)> _handlers;
+  final Future<void> Function(AppEvent) _handler;
 
   AppEventSubscription._(this._handlers, this._handler);
 

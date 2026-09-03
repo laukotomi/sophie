@@ -7,7 +7,7 @@ class BackendNoteFile {
   final Duration timeout;
   final String baseUrl;
   final Map<String, String> Function(bool json) getHeaders;
-  final Future Function(int statusCode) checkUnauthorized;
+  final Future<void> Function(int statusCode) checkUnauthorized;
 
   BackendNoteFile({
     required this.baseUrl,
@@ -16,7 +16,7 @@ class BackendNoteFile {
     required this.timeout,
   });
 
-  Future downloadFileTo(String fileId, String destPath) async {
+  Future<void> downloadFileTo(String fileId, String destPath) async {
     final request = http.Request(
       'GET',
       Uri.parse('$baseUrl/api/files?id=${Uri.encodeQueryComponent(fileId)}'),
@@ -59,7 +59,7 @@ class BackendNoteFile {
     return (response.bodyBytes, response.headers['content-type']);
   }
 
-  Future deleteFile(String fileId) async {
+  Future<void> deleteFile(String fileId) async {
     final response = await http
         .delete(
           Uri.parse(

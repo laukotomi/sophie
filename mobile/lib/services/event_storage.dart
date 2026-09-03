@@ -22,14 +22,14 @@ class EventStorage<T extends BaseEvent> {
     }
   }
 
-  Future _saveOfflineEvents(List<T> events) async {
+  Future<void> _saveOfflineEvents(List<T> events) async {
     await _prefs.setString(
       _offlineNoteEventsKey,
       jsonEncode(events.map((e) => e.toJson()).toList()),
     );
   }
 
-  Future addOrUpdateEvent(T event) async {
+  Future<void> addOrUpdateEvent(T event) async {
     final list = getOfflineEvents();
     final index = list.indexWhere((e) => e.eventId == event.eventId);
     if (index != -1) {
@@ -40,7 +40,7 @@ class EventStorage<T extends BaseEvent> {
     await _saveOfflineEvents(list);
   }
 
-  Future removeEvent(int eventId) async {
+  Future<void> removeEvent(int eventId) async {
     final list = getOfflineEvents();
     final count = list.length;
     list.removeWhere((e) => e.eventId == eventId);

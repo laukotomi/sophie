@@ -92,7 +92,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
     super.dispose();
   }
 
-  Future _pickDateTime() async {
+  Future<void> _pickDateTime() async {
     final now = DateTime.now();
     final initialDate = _dueAt != null && _dueAt!.isAfter(now) ? _dueAt! : now;
 
@@ -114,7 +114,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
     });
   }
 
-  Future _addAlert() async {
+  Future<void> _addAlert() async {
     final now = DateTime.now();
     final initialDate = _dueAt != null && _dueAt!.isAfter(now) ? _dueAt! : now;
 
@@ -145,7 +145,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
     setState(() => _alerts.add(Alert.relative(timeBefore, AlertType.alarm)));
   }
 
-  Future _saveAlertTemplate() async {
+  Future<void> _saveAlertTemplate() async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -176,7 +176,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
     }
   }
 
-  Future _save() async {
+  Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
 
@@ -206,7 +206,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
     }
   }
 
-  Future _deleteSingle() async {
+  Future<void> _deleteSingle() async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -241,7 +241,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
     }
   }
 
-  Future _deleteGroup() async {
+  Future<void> _deleteGroup() async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(

@@ -3,7 +3,7 @@ import 'package:sophie/services/base_event.dart';
 import 'package:sophie/services/event_storage.dart';
 
 class EventUtils {
-  static Future syncEvent<T extends BaseEvent>(
+  static Future<void> syncEvent<T extends BaseEvent>(
     Function sync,
     T event,
     EventStorage<T> eventStorage,

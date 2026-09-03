@@ -59,7 +59,7 @@ class AlertNotifications {
   }
 
   // Called when snoozing an alarm
-  static Future rescheduleAlarm(
+  static Future<void> rescheduleAlarm(
     int alarmId,
     String taskId,
     DateTime fireAt,
@@ -82,7 +82,7 @@ class AlertNotifications {
     await Storage.updateTaskAlerts([alert]);
   }
 
-  static Future refreshNotifications(List<Task> freshTasks) async {
+  static Future<void> refreshNotifications(List<Task> freshTasks) async {
     Map<int, DateTime> rescheduledAlarms = {};
 
     try {
@@ -116,7 +116,7 @@ class AlertNotifications {
     await Storage.setTaskAlertsMap(taskAlertsMap);
   }
 
-  static Future cancelForTask(String taskId, {bool save = true}) async {
+  static Future<void> cancelForTask(String taskId, {bool save = true}) async {
     final alerts = Storage.getTaskAlerts(taskId);
     for (final alert in alerts) {
       await Alerts.cancelByAlarmId(alert.id);
@@ -124,12 +124,12 @@ class AlertNotifications {
     if (save) await Storage.removeTaskAlerts(taskId);
   }
 
-  static Future cancelAlarm(ScheduledNotification alarm) async {
+  static Future<void> cancelAlarm(ScheduledNotification alarm) async {
     await Alerts.cancelByAlarmId(alarm.id);
     await Storage.removeTaskAlert(alarm.taskId, alarm.id);
   }
 
-  static Future muteUntil(DateTime until) async {
+  static Future<void> muteUntil(DateTime until) async {
     final alerts = Storage.getAllScheduledNotifications();
     final settings = Storage.getSettings() ?? Settings();
     List<ScheduledNotification> updated = [];
@@ -153,7 +153,7 @@ class AlertNotifications {
     }
   }
 
-  static Future cancelMute() async {
+  static Future<void> cancelMute() async {
     final alerts = Storage.getAllScheduledNotifications();
     final settings = Storage.getSettings() ?? Settings();
     List<ScheduledNotification> updated = [];

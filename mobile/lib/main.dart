@@ -57,7 +57,7 @@ class _MainAppState extends State<MainApp> {
     }
   }
 
-  Future _onLoggedIn(String token, String? serverUrl) async {
+  Future<void> _onLoggedIn(String token, String? serverUrl) async {
     if (token.isNotEmpty && serverUrl != null) {
       final client = BackendClient(baseUrl: serverUrl, token: token);
       getIt.registerSingleton(client);
@@ -73,7 +73,7 @@ class _MainAppState extends State<MainApp> {
     });
   }
 
-  Future _onLoggedOut() async {
+  Future<void> _onLoggedOut() async {
     await Storage.clear();
     await getIt.reset();
     if (!kIsWeb) {

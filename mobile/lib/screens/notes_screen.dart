@@ -99,7 +99,7 @@ class _NotesScreenState extends State<NotesScreen> {
     _safeSetState(() => _syncSuccessVersion++);
   }
 
-  Future _syncNoteChanges() async {
+  Future<void> _syncNoteChanges() async {
     try {
       final events = Storage.noteEvents.getOfflineEvents();
       if (events.isEmpty) return;
@@ -126,7 +126,7 @@ class _NotesScreenState extends State<NotesScreen> {
     }
   }
 
-  Future _handleSyncError(Object e) async {
+  Future<void> _handleSyncError(Object e) async {
     await AppEventBus.instance.emit(
       AppOfflineModeChangedEvent(offlineMode: true),
     );
@@ -142,7 +142,7 @@ class _NotesScreenState extends State<NotesScreen> {
     if (mounted) setState(fn);
   }
 
-  Future _handleNoteEvent(NoteEvent event) async {
+  Future<void> _handleNoteEvent(NoteEvent event) async {
     if (await event.apply(context, widget.notes, _safeSetState)) {
       await AppEventBus.instance.emit(AppDataChangeEvent());
     }
@@ -155,7 +155,7 @@ class _NotesScreenState extends State<NotesScreen> {
     }
   }
 
-  Future _syncEventInBackground(NoteEvent event) async {
+  Future<void> _syncEventInBackground(NoteEvent event) async {
     try {
       if (!widget.offlineMode) {
         await event.sync(widget.notes, _safeSetState);

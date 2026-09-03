@@ -30,8 +30,8 @@ abstract class BaseEvent<T> {
     return true;
   }
 
-  Future onApply(BuildContext context, List<T> items, Function setState);
-  Future onSync(List<T> items, Function setState);
+  Future<void> onApply(BuildContext context, List<T> items, Function setState);
+  Future<void> onSync(List<T> items, Function setState);
 
   @mustCallSuper
   Map<String, dynamic> toJson() => {
@@ -51,18 +51,18 @@ abstract class BaseEvent<T> {
 }
 
 abstract class BaseEventBus<T extends BaseEvent> {
-  final handlers = <Future Function(T)>[];
+  final handlers = <Future<void> Function(T)>[];
   final EventStorage<T> eventStorage;
 
   BaseEventBus(this.eventStorage);
 
-  EventSubscription<T> listen(Future Function(T) handler) {
+  EventSubscription<T> listen(Future<void> Function(T) handler) {
     handlers.add(handler);
     _emitUnappliedEvents();
     return EventSubscription(handlers, handler);
   }
 
-  Future emit(T event) async {
+  Future<void> emit(T event) async {
     if (handlers.isEmpty) {
       await eventStorage.addOrUpdateEvent(event);
     } else {
@@ -70,7 +70,7 @@ abstract class BaseEventBus<T extends BaseEvent> {
     }
   }
 
-  Future _emitUnappliedEvents() async {
+  Future<void> _emitUnappliedEvents() async {
     for (final event in eventStorage.getOfflineEvents()) {
       await emit(event);
     }
@@ -78,8 +78,8 @@ abstract class BaseEventBus<T extends BaseEvent> {
 }
 
 class EventSubscription<T extends BaseEvent> {
-  final List<Future Function(T)> _handlers;
-  final Future Function(T) _handler;
+  final List<Future<void> Function(T)> _handlers;
+  final Future<void> Function(T) _handler;
 
   EventSubscription(this._handlers, this._handler);
 

@@ -15,7 +15,7 @@ class BackendNote {
   final Duration timeout;
   final String baseUrl;
   final Map<String, String> Function(bool json) getHeaders;
-  final Future Function(int statusCode) checkUnauthorized;
+  final Future<void> Function(int statusCode) checkUnauthorized;
 
   BackendNote({
     required this.baseUrl,
@@ -97,7 +97,7 @@ class BackendNote {
   }
 
   /// Creates a new note when [noteId] is null, or updates an existing one.
-  Future saveNote(NoteSavedEvent event) async {
+  Future<void> saveNote(NoteSavedEvent event) async {
     final request = await _buildNoteRequest(
       method: event.isNew ? 'POST' : 'PUT',
       noteId: event.noteId,
@@ -146,7 +146,7 @@ class BackendNote {
     return NoteLockResult.fromJson(json);
   }
 
-  Future releaseNoteLock(String noteId) async {
+  Future<void> releaseNoteLock(String noteId) async {
     await http
         .delete(
           Uri.parse('$baseUrl/api/notes/edit'),
@@ -157,7 +157,7 @@ class BackendNote {
     // Fire-and-forget: ignore errors — lock will expire on its own.
   }
 
-  Future refreshNoteLock(String noteId) async {
+  Future<void> refreshNoteLock(String noteId) async {
     final response = await http
         .patch(
           Uri.parse('$baseUrl/api/notes/edit'),
@@ -173,7 +173,7 @@ class BackendNote {
     }
   }
 
-  Future deleteNote(String noteId) async {
+  Future<void> deleteNote(String noteId) async {
     final response = await http
         .delete(
           Uri.parse('$baseUrl/api/notes'),

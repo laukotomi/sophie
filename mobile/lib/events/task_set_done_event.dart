@@ -48,7 +48,7 @@ class TaskSetDoneEvent extends TaskEvent {
   }
 
   @override
-  Future onApply(
+  Future<void> onApply(
     BuildContext context,
     List<Task> tasks,
     Function setState,
@@ -110,7 +110,7 @@ class TaskSetDoneEvent extends TaskEvent {
   }
 
   @override
-  Future onSync(List<Task> tasks, Function setState) async {
+  Future<void> onSync(List<Task> tasks, Function setState) async {
     try {
       await getIt<BackendTask>().setTaskDone(taskId, doneAt);
     } on TaskAlreadyDoneException {

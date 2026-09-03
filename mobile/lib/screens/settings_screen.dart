@@ -45,7 +45,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _alarmSound = settings.alarmSound;
   }
 
-  Future _save() async {
+  Future<void> _save() async {
     setState(() => _saving = true);
 
     try {
@@ -65,7 +65,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  Future _testAlarm() async {
+  Future<void> _testAlarm() async {
     setState(() => _testingAlarm = true);
 
     try {

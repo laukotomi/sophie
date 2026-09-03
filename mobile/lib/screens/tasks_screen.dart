@@ -109,7 +109,7 @@ class _TasksScreenState extends State<TasksScreen> {
 
   void _markSyncSuccess() => _safeSetState(() => _syncSuccessVersion++);
 
-  Future _syncTaskChanges() async {
+  Future<void> _syncTaskChanges() async {
     try {
       final events = Storage.taskEvents.getOfflineEvents();
       if (events.isEmpty) return;
@@ -130,7 +130,7 @@ class _TasksScreenState extends State<TasksScreen> {
     }
   }
 
-  Future _handleSyncError(Object e) async {
+  Future<void> _handleSyncError(Object e) async {
     await AppEventBus.instance.emit(
       AppOfflineModeChangedEvent(offlineMode: true),
     );
@@ -142,7 +142,7 @@ class _TasksScreenState extends State<TasksScreen> {
     }
   }
 
-  Future _handleTaskEvent(TaskEvent event) async {
+  Future<void> _handleTaskEvent(TaskEvent event) async {
     if (await event.apply(context, widget.tasks, _safeSetState)) {
       await AppEventBus.instance.emit(AppDataChangeEvent());
     }
@@ -157,7 +157,7 @@ class _TasksScreenState extends State<TasksScreen> {
     await _pushTasksToWidget();
   }
 
-  Future _syncEventInBackground(TaskEvent event) async {
+  Future<void> _syncEventInBackground(TaskEvent event) async {
     try {
       if (!widget.offlineMode) {
         await event.sync(widget.tasks, _safeSetState);
@@ -187,7 +187,7 @@ class _TasksScreenState extends State<TasksScreen> {
         .toList();
   }
 
-  Future _pushTasksToWidget() async {
+  Future<void> _pushTasksToWidget() async {
     if (!Platform.isAndroid) return;
 
     final pending = widget.tasks.where((t) => t.doneAt == null).toList();

@@ -14,11 +14,11 @@ class Alerts {
   static const _gentleNotificationKey = 'task_gentle_notifications';
   static Future? _initFuture;
 
-  static Future init() async {
+  static Future<void> init() async {
     return _initFuture ??= _initialize();
   }
 
-  static Future _initialize() async {
+  static Future<void> _initialize() async {
     await _initAwesomeNotifications();
     await Alarm.init();
   }
@@ -38,7 +38,7 @@ class Alerts {
     return (notificationStatus.isGranted, false);
   }
 
-  static Future clear() async {
+  static Future<void> clear() async {
     await Alarm.stopAll();
     await AwesomeNotifications().cancelAll();
   }
@@ -115,7 +115,10 @@ class Alerts {
     }
   }
 
-  static Future cancelByAlarmId(int alarmId, {AlertType? alertType}) async {
+  static Future<void> cancelByAlarmId(
+    int alarmId, {
+    AlertType? alertType,
+  }) async {
     try {
       if (alertType == null || alertType == AlertType.alarm) {
         await Alarm.stop(alarmId);
@@ -133,7 +136,7 @@ class Alerts {
     }
   }
 
-  static Future _initAwesomeNotifications() async {
+  static Future<void> _initAwesomeNotifications() async {
     await AwesomeNotifications().initialize(null, [
       NotificationChannel(
         channelGroupKey: 'sophie_tasks',

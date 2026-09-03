@@ -82,7 +82,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   @override
-  Future didChangeAppLifecycleState(AppLifecycleState state) async {
+  Future<void> didChangeAppLifecycleState(AppLifecycleState state) async {
     if (state == AppLifecycleState.resumed) {
       if (widget.offlineMode) return;
 
@@ -99,7 +99,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
-  Future _handleAppEvent(AppEvent event) async {
+  Future<void> _handleAppEvent(AppEvent event) async {
     switch (event) {
       case AppLogoutEvent():
         if (!widget.offlineMode) {

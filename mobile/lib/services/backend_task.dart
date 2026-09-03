@@ -13,7 +13,7 @@ class BackendTask {
   final Duration timeout;
   final String baseUrl;
   final Map<String, String> Function(bool json) getHeaders;
-  final Future Function(int statusCode) checkUnauthorized;
+  final Future<void> Function(int statusCode) checkUnauthorized;
 
   BackendTask({
     required this.baseUrl,
@@ -22,7 +22,7 @@ class BackendTask {
     required this.timeout,
   });
 
-  Future setTaskDone(String taskId, DateTime? doneAt) async {
+  Future<void> setTaskDone(String taskId, DateTime? doneAt) async {
     final response = await http
         .patch(
           Uri.parse('$baseUrl/api/tasks'),
@@ -68,7 +68,7 @@ class BackendTask {
     return done;
   }
 
-  Future deleteTask(String taskId) async {
+  Future<void> deleteTask(String taskId) async {
     final response = await http
         .delete(
           Uri.parse('$baseUrl/api/tasks'),
@@ -83,7 +83,7 @@ class BackendTask {
     }
   }
 
-  Future deleteTaskGroup(String taskId) async {
+  Future<void> deleteTaskGroup(String taskId) async {
     final response = await http
         .delete(
           Uri.parse('$baseUrl/api/tasks/group'),
@@ -99,7 +99,7 @@ class BackendTask {
   }
 
   /// Creates a new task when [taskId] is null, or updates an existing one.
-  Future saveTask(TaskSavedEvent event) async {
+  Future<void> saveTask(TaskSavedEvent event) async {
     final body = jsonEncode({
       'taskId': event.taskId,
       'text': event.text,

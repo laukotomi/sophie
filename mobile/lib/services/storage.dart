@@ -32,7 +32,7 @@ class Storage {
   static String? get authToken => _prefs.getString(_authTokenKey);
   static String? get serverUrl => _prefs.getString(_serverUrlKey);
 
-  static Future init() async {
+  static Future<void> init() async {
     _prefs = await SharedPreferences.getInstance();
 
     noteEvents = EventStorage<NoteEvent>(
@@ -48,11 +48,11 @@ class Storage {
     );
   }
 
-  static Future saveDashboardData(DashboardData data) async {
+  static Future<void> saveDashboardData(DashboardData data) async {
     await _prefs.setString(_dashboardCacheKey, jsonEncode(data.toJson()));
   }
 
-  static Future clear() async {
+  static Future<void> clear() async {
     await _prefs.remove(_authTokenKey);
     await _prefs.remove(_dashboardCacheKey);
     await _prefs.remove(_taskAlertsMapKey);
@@ -75,11 +75,11 @@ class Storage {
     }
   }
 
-  static Future setAuthToken(String token) async {
+  static Future<void> setAuthToken(String token) async {
     await _prefs.setString(_authTokenKey, token);
   }
 
-  static Future setServerUrl(String url) async {
+  static Future<void> setServerUrl(String url) async {
     await _prefs.setString(_serverUrlKey, url);
   }
 
@@ -104,7 +104,7 @@ class Storage {
     );
   }
 
-  static Future setTaskAlertsMap(
+  static Future<void> setTaskAlertsMap(
     Map<String, List<ScheduledNotification>> map,
   ) async {
     await _prefs.setString(_taskAlertsMapKey, jsonEncode(map));
@@ -130,7 +130,7 @@ class Storage {
     return alerts.firstWhereOrNull((e) => e.id == alarmId);
   }
 
-  static Future setTaskAlerts(
+  static Future<void> setTaskAlerts(
     String taskId,
     List<ScheduledNotification> alerts,
   ) async {
@@ -139,7 +139,9 @@ class Storage {
     await setTaskAlertsMap(map);
   }
 
-  static Future updateTaskAlerts(List<ScheduledNotification> alerts) async {
+  static Future<void> updateTaskAlerts(
+    List<ScheduledNotification> alerts,
+  ) async {
     final map = getTaskAlertsMap();
 
     for (final alert in alerts) {
@@ -154,12 +156,12 @@ class Storage {
     await setTaskAlertsMap(map);
   }
 
-  static Future removeTaskAlerts(String taskId) async {
+  static Future<void> removeTaskAlerts(String taskId) async {
     final map = getTaskAlertsMap()..remove(taskId);
     await setTaskAlertsMap(map);
   }
 
-  static Future removeTaskAlert(String taskId, int alarmId) async {
+  static Future<void> removeTaskAlert(String taskId, int alarmId) async {
     final map = getTaskAlertsMap();
     final alerts = map[taskId];
 
@@ -189,11 +191,11 @@ class Storage {
     }
   }
 
-  static Future setMutedUntil(DateTime until) async {
+  static Future<void> setMutedUntil(DateTime until) async {
     await _prefs.setString(_mutedUntilKey, until.toIso8601String());
   }
 
-  static Future clearMutedUntil() async {
+  static Future<void> clearMutedUntil() async {
     await _prefs.remove(_mutedUntilKey);
   }
 
@@ -214,14 +216,14 @@ class Storage {
     }
   }
 
-  static Future _saveSnoozePendingList(List<PendingSnooze> list) async {
+  static Future<void> _saveSnoozePendingList(List<PendingSnooze> list) async {
     await _prefs.setString(
       _snoozePendingKey,
       jsonEncode(list.map((e) => e.toJson()).toList()),
     );
   }
 
-  static Future addSnoozePending(
+  static Future<void> addSnoozePending(
     int alarmId,
     String taskId,
     String body,
@@ -231,7 +233,7 @@ class Storage {
     await _saveSnoozePendingList(list);
   }
 
-  static Future removeSnoozePending(int alarmId) async {
+  static Future<void> removeSnoozePending(int alarmId) async {
     final list = _getSnoozePendings()..removeWhere((e) => e.alarmId == alarmId);
     await _saveSnoozePendingList(list);
   }
@@ -245,7 +247,7 @@ class Storage {
   ///////////////////////////////////////////////////////////////////////////////
   /// Settings
   ///////////////////////////////////////////////////////////////////////////////
-  static Future setSettings(Settings settings) async {
+  static Future<void> setSettings(Settings settings) async {
     await _prefs.setString(_settingsKey, jsonEncode(settings.toJson()));
   }
 
@@ -279,7 +281,7 @@ class Storage {
     }
   }
 
-  static Future saveNoteBackup(String noteId, String text) async {
+  static Future<void> saveNoteBackup(String noteId, String text) async {
     final raw = _prefs.getString(_noteBackupKey);
     final Map<String, dynamic> map = raw == null
         ? {}
@@ -300,7 +302,7 @@ class Storage {
   ////////////////////////////////////////////////////////////////////////////////
   /// Alert template
   ////////////////////////////////////////////////////////////////////////////////
-  static Future setAlertTemplate(List<Alert> alerts) async {
+  static Future<void> setAlertTemplate(List<Alert> alerts) async {
     await _prefs.setString(
       _alertTemplateKey,
       jsonEncode(alerts.map((a) => a.toJson()).toList()),

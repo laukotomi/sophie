@@ -22,7 +22,7 @@ class AlertActions {
   static const _snoozeActionKey = 'SNOOZE';
 
   @pragma('vm:entry-point')
-  static Future onNotificationAction(ReceivedAction action) async {
+  static Future<void> onNotificationAction(ReceivedAction action) async {
     final alarmId = int.tryParse(action.payload?['alarmId'] ?? '');
     final taskId = action.payload?['taskId'];
     if (alarmId == null || taskId == null || action.body == null) return;
@@ -69,7 +69,7 @@ class AlertActions {
   }
 
   @pragma('vm:entry-point')
-  static Future onNotificationDisplayed(
+  static Future<void> onNotificationDisplayed(
     ReceivedNotification notification,
   ) async {
     final alarmId = int.tryParse(notification.payload?['alarmId'] ?? '');
@@ -91,7 +91,7 @@ class AlertActions {
   }
 
   @pragma('vm:entry-point')
-  static Future onNotificationDismiss(ReceivedAction action) async {
+  static Future<void> onNotificationDismiss(ReceivedAction action) async {
     await Alerts.init();
     final manualRepeat = action.payload?['manualRepeat'] == 'true';
 

@@ -78,7 +78,7 @@ class _RingtonePickerDialogState extends State<RingtonePickerDialog> {
     }
   }
 
-  Future _selectRingtone(Ringtone ringtone) async {
+  Future<void> _selectRingtone(Ringtone ringtone) async {
     final path = await RingtoneStorage.prepareAlarmAudioPath(ringtone);
 
     if (!mounted) return;

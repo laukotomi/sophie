@@ -93,7 +93,7 @@ class _FileDownloadChipState extends State<FileDownloadChip> {
     return false;
   }
 
-  Future _download() async {
+  Future<void> _download() async {
     if (_usesLocalFileSystemDownload && !await _ensureStoragePermission()) {
       return;
     }

@@ -25,12 +25,12 @@ class SnoozePickerScreen extends StatelessWidget {
     (label: '2 hours', duration: Duration(hours: 2)),
   ];
 
-  Future _snoozeFor(BuildContext context, Duration duration) async {
+  Future<void> _snoozeFor(BuildContext context, Duration duration) async {
     final fireAt = (relativeDateTime ?? DateTime.now()).add(duration);
     await _setNewAlarm(context, fireAt);
   }
 
-  Future _pickCustomTime(BuildContext context) async {
+  Future<void> _pickCustomTime(BuildContext context) async {
     final base = relativeDateTime ?? DateTime.now();
 
     final fireAt = await TimeUtils.pickDateAndTime(
@@ -50,7 +50,7 @@ class SnoozePickerScreen extends StatelessWidget {
     await _setNewAlarm(context, fireAt);
   }
 
-  Future _setNewAlarm(BuildContext context, DateTime fireAt) async {
+  Future<void> _setNewAlarm(BuildContext context, DateTime fireAt) async {
     if (!kIsWeb) {
       await AlertNotifications.rescheduleAlarm(alarmId, taskId, fireAt);
     }
@@ -58,7 +58,7 @@ class SnoozePickerScreen extends StatelessWidget {
     if (context.mounted) Navigator.of(context).pop();
   }
 
-  Future _cancel(BuildContext context) async {
+  Future<void> _cancel(BuildContext context) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(

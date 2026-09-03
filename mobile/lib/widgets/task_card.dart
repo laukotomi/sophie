@@ -19,7 +19,7 @@ class TaskCard extends StatefulWidget {
 class _TaskCardState extends State<TaskCard> {
   bool _loading = false;
 
-  Future _toggleDone() async {
+  Future<void> _toggleDone() async {
     setState(() => _loading = true);
     final markingDone = widget.task.doneAt == null;
     try {
@@ -40,7 +40,7 @@ class _TaskCardState extends State<TaskCard> {
     }
   }
 
-  Future _openEdit() async {
+  Future<void> _openEdit() async {
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => AddTaskScreen(

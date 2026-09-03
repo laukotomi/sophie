@@ -115,7 +115,7 @@ class _AddNoteScreenState extends State<AddNoteScreen>
     super.dispose();
   }
 
-  Future _deleteExistingFile(NoteFile file) async {
+  Future<void> _deleteExistingFile(NoteFile file) async {
     final confirmed = await showDeleteFileDialog(context, file.fileName);
     if (confirmed != true || !mounted) return;
 
@@ -134,7 +134,7 @@ class _AddNoteScreenState extends State<AddNoteScreen>
     }
   }
 
-  Future _openSettings() async {
+  Future<void> _openSettings() async {
     await showDialog<void>(
       context: context,
       builder: (ctx) => NoteSettingsDialog(
@@ -156,7 +156,7 @@ class _AddNoteScreenState extends State<AddNoteScreen>
     );
   }
 
-  Future _openAddCollaborator() async {
+  Future<void> _openAddCollaborator() async {
     final users = getIt<UserService>().users;
     final alreadyAdded = _collaborators.map((c) => c.$1.id).toSet();
     alreadyAdded.add(getIt<UserService>().currentUserId);
@@ -172,18 +172,19 @@ class _AddNoteScreenState extends State<AddNoteScreen>
       return;
     }
 
-    final result = await Navigator.of(context).push<(AppUser, CollaboratorRight)>(
-      MaterialPageRoute(
-        builder: (_) => AddCollaboratorScreen(users: available),
-      ),
-    );
+    final result = await Navigator.of(context)
+        .push<(AppUser, CollaboratorRight)>(
+          MaterialPageRoute(
+            builder: (_) => AddCollaboratorScreen(users: available),
+          ),
+        );
 
     if (result != null) {
       setState(() => _collaborators.add(result));
     }
   }
 
-  Future _openAddFile() async {
+  Future<void> _openAddFile() async {
     final result = await FilePicker.pickFiles(allowMultiple: true);
     if (result == null || result.files.isEmpty) return;
     final newFiles = result.files.where((f) => f.path != null);
@@ -222,7 +223,7 @@ class _AddNoteScreenState extends State<AddNoteScreen>
     }
   }
 
-  Future _openHistory() async {
+  Future<void> _openHistory() async {
     setState(() => _loadingHistory = true);
     List<NoteHistoryEntry> history = [];
     try {
@@ -262,7 +263,7 @@ class _AddNoteScreenState extends State<AddNoteScreen>
     );
   }
 
-  Future _deleteNote() async {
+  Future<void> _deleteNote() async {
     if (!_canDeleteNote) return;
 
     final confirmed = await showDialog<bool>(
@@ -289,7 +290,7 @@ class _AddNoteScreenState extends State<AddNoteScreen>
     }
   }
 
-  Future _releaseEditLock() async {
+  Future<void> _releaseEditLock() async {
     if (!_isEditing || widget.lockFailed) return;
     setState(() => _releasingLock = true);
     try {
@@ -303,7 +304,7 @@ class _AddNoteScreenState extends State<AddNoteScreen>
     }
   }
 
-  Future _save() async {
+  Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() {
@@ -519,7 +520,7 @@ class _AddNoteScreenState extends State<AddNoteScreen>
                       ..._collaborators.map(
                         (c) => Chip(
                           avatar: Icon(
-                              c.$2 == CollaboratorRight.edit
+                            c.$2 == CollaboratorRight.edit
                                 ? Icons.edit
                                 : Icons.visibility,
                             size: 16,
