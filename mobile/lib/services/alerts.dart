@@ -58,29 +58,13 @@ class Alerts {
     if (alertTypes.contains(AlertType.alarm) &&
         !notification.muted &&
         alarmGranted) {
-      final alarmSettings = AlarmSettings(
-        id: notification.id,
-        dateTime: notification.scheduledDateTime,
-        assetAudioPath: settings.alarmSound.path,
-        loopAudio: true,
-        vibrate: false,
-        warningNotificationOnKill: Platform.isIOS,
-        androidFullScreenIntent: false,
-        volumeSettings: VolumeSettings.fade(
-          volume: settings.alarmVolume,
-          fadeDuration: Duration(seconds: 5),
-          volumeEnforced: false,
-        ),
-        notificationSettings: NotificationSettings(
-          title: 'Sophie',
-          body: notification.body,
-          stopButton: 'Stop the alarm',
-          icon: 'notification_icon',
-          iconColor: Color(0xff862778),
-        ),
+      await scheduleAlarm(
+        notification.id,
+        notification.scheduledDateTime,
+        notification.body,
+        settings.alarmVolume,
+        settings.alarmSound,
       );
-
-      await Alarm.set(alarmSettings: alarmSettings);
     }
 
     if ((alertTypes.contains(AlertType.gentle) ||
@@ -106,7 +90,7 @@ class Alerts {
           actionType: ActionType.DisabledAction,
         ),
         schedule: NotificationCalendar.fromDate(
-          date: notification.scheduledDateTime.add(Duration(seconds: 1)),
+          date: notification.scheduledDateTime,
           allowWhileIdle: true,
           preciseAlarm: true,
         ),
@@ -136,6 +120,41 @@ class Alerts {
     }
   }
 
+  static Future<void> scheduleAlarm(
+    int alarmId,
+    DateTime scheduledDateTime,
+    String body,
+    double volume,
+    AlarmSound alarmSound,
+  ) async {
+    final alarmSettings = AlarmSettings(
+      id: alarmId,
+      dateTime: scheduledDateTime,
+      assetAudioPath: alarmSound.path,
+      loopAudio: true,
+      vibrate: false,
+      warningNotificationOnKill: Platform.isIOS,
+      androidFullScreenIntent: true,
+      volumeSettings: VolumeSettings.fade(
+        volume: volume,
+        fadeDuration: Duration(seconds: 5),
+        volumeEnforced: true,
+        showSystemUI: false,
+      ),
+      notificationSettings: NotificationSettings(
+        title: 'Sophie',
+        body: body,
+        stopButton: 'Stop the alarm',
+        icon: 'notification_icon',
+        iconColor: Color(0xff862778),
+        androidStopAlarmOnDismiss: true,
+        keepNotificationAfterAlarmEnds: false,
+      ),
+    );
+
+    await Alarm.set(alarmSettings: alarmSettings);
+  }
+
   static Future<void> _initAwesomeNotifications() async {
     await AwesomeNotifications().initialize(null, [
       NotificationChannel(
@@ -143,7 +162,7 @@ class Alerts {
         channelKey: _silentNotificationKey,
         channelName: 'Silent task notifications',
         channelDescription: 'Notifications for active task alarms',
-        importance: NotificationImportance.Max,
+        importance: NotificationImportance.Low,
         playSound: false,
         enableVibration: false,
       ),
@@ -152,7 +171,7 @@ class Alerts {
         channelKey: _gentleNotificationKey,
         channelName: 'Gentle task notifications',
         channelDescription: 'Vibrating notifications for active task alarms',
-        importance: NotificationImportance.Max,
+        importance: NotificationImportance.High,
         playSound: true,
         enableVibration: true,
         onlyAlertOnce: true,

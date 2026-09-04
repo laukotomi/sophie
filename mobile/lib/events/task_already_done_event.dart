@@ -35,7 +35,4 @@ class TaskAlreadyDoneEvent extends TaskEvent {
       );
     }
   }
-
-  @override
-  Future<void> onSync(List<Task> tasks, Function setState) async {}
 }

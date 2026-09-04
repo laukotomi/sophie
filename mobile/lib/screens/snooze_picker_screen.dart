@@ -54,8 +54,7 @@ class SnoozePickerScreen extends StatelessWidget {
     if (!kIsWeb) {
       await AlertNotifications.rescheduleAlarm(alarmId, taskId, fireAt);
     }
-    await Storage.removeSnoozePending(alarmId);
-    if (context.mounted) Navigator.of(context).pop();
+    if (context.mounted) Navigator.of(context).pop(true);
   }
 
   Future<void> _cancel(BuildContext context) async {
@@ -77,10 +76,9 @@ class SnoozePickerScreen extends StatelessWidget {
       ),
     );
     if (confirmed != true || !context.mounted) return;
-    await Storage.removeSnoozePending(alarmId);
     await Storage.removeTaskAlert(taskId, alarmId);
     if (context.mounted) {
-      Navigator.of(context).pop();
+      Navigator.of(context).pop(true);
     }
   }
 

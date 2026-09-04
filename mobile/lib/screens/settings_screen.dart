@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:alarm/alarm.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:sophie/dialogs/ringtone_picker_dialog.dart';
@@ -11,6 +10,7 @@ import 'package:sophie/models/dashboard_data.dart';
 import 'package:sophie/models/settings.dart';
 import 'package:sophie/models/task.dart';
 import 'package:sophie/services/alert_notifications.dart';
+import 'package:sophie/services/alerts.dart';
 import 'package:sophie/services/app_events.dart';
 import 'package:sophie/services/storage.dart';
 import 'package:sophie/utils/browser_download_stub.dart'
@@ -40,7 +40,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   void initState() {
     super.initState();
-    final settings = Storage.getSettings() ?? Settings();
+    final settings = Storage.getSettings();
     _alarmVolume = settings.alarmVolume;
     _alarmSound = settings.alarmSound;
   }
@@ -69,28 +69,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() => _testingAlarm = true);
 
     try {
-      final alarmSettings = AlarmSettings(
-        id: 1,
-        dateTime: DateTime.now(),
-        assetAudioPath: _alarmSound.path,
-        loopAudio: true,
-        vibrate: false,
-        androidFullScreenIntent: false,
-        volumeSettings: VolumeSettings.fade(
-          volume: _alarmVolume,
-          fadeDuration: Duration(seconds: 5),
-          volumeEnforced: false,
-        ),
-        notificationSettings: NotificationSettings(
-          title: 'Sophie',
-          body: 'This is a test alarm.',
-          stopButton: 'Stop the alarm',
-          icon: 'notification_icon',
-          iconColor: Color(0xff862778),
-        ),
+      await Alerts.scheduleAlarm(
+        1,
+        DateTime.now(),
+        'This is a test alarm.',
+        _alarmVolume,
+        _alarmSound,
       );
-
-      await Alarm.set(alarmSettings: alarmSettings);
 
       if (!mounted) return;
       ScaffoldMessenger.of(
@@ -240,7 +225,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
+      appBar: AppBar(
+        title: const Text('Settings'),
+        actions: [
+          TextButton(
+            onPressed: _saving ? null : _save,
+            child: _saving
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text('Save Settings'),
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -277,11 +276,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             divisions: 20,
             label: '${(_alarmVolume * 100).round()}%',
             onChanged: (value) => setState(() => _alarmVolume = value),
-          ),
-          const SizedBox(height: 24),
-          FilledButton(
-            onPressed: _saving ? null : _save,
-            child: Text(_saving ? 'Saving...' : 'Save'),
           ),
           const SizedBox(height: 24),
           if (widget.offlineMode) ...[

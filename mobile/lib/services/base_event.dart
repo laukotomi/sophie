@@ -31,7 +31,7 @@ abstract class BaseEvent<T> {
   }
 
   Future<void> onApply(BuildContext context, List<T> items, Function setState);
-  Future<void> onSync(List<T> items, Function setState);
+  Future onSync(List<T> items, Function setState) => Future.value();
 
   @mustCallSuper
   Map<String, dynamic> toJson() => {
@@ -58,7 +58,7 @@ abstract class BaseEventBus<T extends BaseEvent> {
 
   EventSubscription<T> listen(Future<void> Function(T) handler) {
     handlers.add(handler);
-    _emitUnappliedEvents();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _emitUnappliedEvents());
     return EventSubscription(handlers, handler);
   }
 

@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:sophie/models/alert.dart';
 import 'package:sophie/models/scheduled_notification.dart';
-import 'package:sophie/models/settings.dart';
 import 'package:sophie/models/task.dart';
 import 'package:sophie/services/alerts.dart';
 import 'package:sophie/services/storage.dart';
@@ -21,7 +20,7 @@ class AlertNotifications {
     List<ScheduledNotification> notifications = [];
     final now = DateTime.now();
     final mutedUntil = Storage.mutedUntil;
-    final settings = Storage.getSettings() ?? Settings();
+    final settings = Storage.getSettings();
 
     for (var i = 0; i < alerts.length; i++) {
       final alert = alerts[i];
@@ -70,7 +69,7 @@ class AlertNotifications {
     }
 
     await Alerts.cancelByAlarmId(alarmId);
-    final settings = Storage.getSettings() ?? Settings();
+    final settings = Storage.getSettings();
 
     alert.muted =
         Storage.mutedUntil != null && !fireAt.isAfter(Storage.mutedUntil!);
@@ -131,7 +130,7 @@ class AlertNotifications {
 
   static Future<void> muteUntil(DateTime until) async {
     final alerts = Storage.getAllScheduledNotifications();
-    final settings = Storage.getSettings() ?? Settings();
+    final settings = Storage.getSettings();
     List<ScheduledNotification> updated = [];
 
     for (final alert in alerts) {
@@ -155,7 +154,7 @@ class AlertNotifications {
 
   static Future<void> cancelMute() async {
     final alerts = Storage.getAllScheduledNotifications();
-    final settings = Storage.getSettings() ?? Settings();
+    final settings = Storage.getSettings();
     List<ScheduledNotification> updated = [];
 
     for (final alert in alerts) {

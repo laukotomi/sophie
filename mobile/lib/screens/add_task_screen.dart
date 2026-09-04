@@ -452,7 +452,12 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                 children: [
                   const Icon(Icons.notifications_outlined, size: 20),
                   const SizedBox(width: 12),
-                  Text('Alerts', style: Theme.of(context).textTheme.titleSmall),
+                  Text(
+                    'Alerts',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                   IconButton(
                     icon: const Icon(Icons.lock_outline, size: 18),
                     tooltip: 'Save as template',
@@ -470,10 +475,11 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                 final index = e.key;
                 final alert = e.value;
                 return ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(
-                    alert.isRelative ? Icons.timer_outlined : Icons.alarm,
-                  ),
+                  contentPadding: EdgeInsets.only(left: 12),
+                  leading: const Icon(Icons.circle, size: 8),
+                  minLeadingWidth: 22,
+                  horizontalTitleGap: 0,
+                  minVerticalPadding: 0,
                   title: Text(_formatAlert(alert)),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -529,7 +535,9 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                   const SizedBox(width: 12),
                   Text(
                     'Collaborators',
-                    style: Theme.of(context).textTheme.titleSmall,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ],
               ),

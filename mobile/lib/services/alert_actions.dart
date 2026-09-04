@@ -1,19 +1,13 @@
 import 'package:awesome_notifications/awesome_notifications.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-import 'package:sophie/events/app_navigate_to_screen_event.dart';
 import 'package:sophie/events/task_already_done_event.dart';
 import 'package:sophie/events/task_set_done_event.dart';
-import 'package:sophie/main.dart';
-import 'package:sophie/models/alert.dart';
-import 'package:sophie/models/app_screen.dart';
-import 'package:sophie/screens/snooze_picker_screen.dart';
+import 'package:sophie/events/task_snooze_notification_event.dart';
 import 'package:sophie/services/alert_notifications.dart';
 import 'package:sophie/services/alerts.dart';
-import 'package:sophie/services/app_events.dart';
 import 'package:sophie/services/backend.dart';
+import 'package:sophie/services/notification_events.dart';
 import 'package:sophie/services/storage.dart';
-import 'package:sophie/services/task_events.dart';
 
 @pragma('vm:entry-point')
 class AlertActions {
@@ -38,30 +32,27 @@ class AlertActions {
 
     if (await isTaskAlreadyDone(taskId)) {
       await AlertNotifications.cancelForTask(taskId);
-      await TaskEventBus.instance.emit(TaskAlreadyDoneEvent(taskId: taskId));
+      await NotificationEventBus.instance.sendTaskEvent(
+        TaskAlreadyDoneEvent(taskId: taskId),
+      );
       return;
     }
-
-    await AppEventBus.instance.emit(AppNavigateToScreenEvent(AppScreen.tasks));
 
     switch (action.buttonKeyPressed) {
       case _doneActionKey:
         await AlertNotifications.cancelForTask(taskId);
-        await TaskEventBus.instance.emit(
+        await NotificationEventBus.instance.sendTaskEvent(
           TaskSetDoneEvent(doneAt: DateTime.now(), taskId: taskId),
         );
 
         break;
 
       case _snoozeActionKey:
-        await Storage.addSnoozePending(alarmId, taskId, action.body!);
-        await navigatorKey.currentState?.push(
-          MaterialPageRoute(
-            builder: (_) => SnoozePickerScreen(
-              alarmId: alarmId,
-              taskId: taskId,
-              body: action.body!,
-            ),
+        await NotificationEventBus.instance.sendTaskEvent(
+          TaskSnoozeNotificationEvent(
+            taskId: taskId,
+            alarmId: alarmId,
+            body: action.body!,
           ),
         );
         break;

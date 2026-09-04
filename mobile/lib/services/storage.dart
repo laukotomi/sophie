@@ -5,7 +5,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sophie/models/alert.dart';
 import 'package:sophie/models/dashboard_data.dart';
 import 'package:sophie/models/note_history_entry.dart';
-import 'package:sophie/models/pending_snooze.dart';
 import 'package:sophie/models/scheduled_notification.dart';
 import 'package:sophie/models/settings.dart';
 import 'package:sophie/services/event_storage.dart';
@@ -17,7 +16,6 @@ class Storage {
   static const String _serverUrlKey = 'server_url';
   static const String _dashboardCacheKey = 'cached_dashboard';
   static const String _taskAlertsMapKey = 'task_alerts_map';
-  static const String _snoozePendingKey = 'snooze_pending';
   static const String _mutedUntilKey = 'muted_until';
   static const String _offlineNoteEventsKey = 'offline_note_events';
   static const String _offlineTaskEventsKey = 'offline_task_events';
@@ -56,7 +54,6 @@ class Storage {
     await _prefs.remove(_authTokenKey);
     await _prefs.remove(_dashboardCacheKey);
     await _prefs.remove(_taskAlertsMapKey);
-    await _prefs.remove(_snoozePendingKey);
     await _prefs.remove(_mutedUntilKey);
     await _prefs.remove(_offlineNoteEventsKey);
     await _prefs.remove(_offlineTaskEventsKey);
@@ -199,51 +196,6 @@ class Storage {
     await _prefs.remove(_mutedUntilKey);
   }
 
-  // ---------------------------------------------------------------------------
-  // Snooze pending queue
-  // ---------------------------------------------------------------------------
-
-  static List<PendingSnooze> _getSnoozePendings() {
-    final raw = _prefs.getString(_snoozePendingKey);
-    if (raw == null) return [];
-    try {
-      return (jsonDecode(raw) as List<dynamic>)
-          .cast<Map<String, dynamic>>()
-          .map(PendingSnooze.fromJson)
-          .toList();
-    } catch (_) {
-      return [];
-    }
-  }
-
-  static Future<void> _saveSnoozePendingList(List<PendingSnooze> list) async {
-    await _prefs.setString(
-      _snoozePendingKey,
-      jsonEncode(list.map((e) => e.toJson()).toList()),
-    );
-  }
-
-  static Future<void> addSnoozePending(
-    int alarmId,
-    String taskId,
-    String body,
-  ) async {
-    final list = _getSnoozePendings()
-      ..add(PendingSnooze(alarmId: alarmId, taskId: taskId, body: body));
-    await _saveSnoozePendingList(list);
-  }
-
-  static Future<void> removeSnoozePending(int alarmId) async {
-    final list = _getSnoozePendings()..removeWhere((e) => e.alarmId == alarmId);
-    await _saveSnoozePendingList(list);
-  }
-
-  static PendingSnooze? tryGetPendingSnooze() {
-    final list = _getSnoozePendings();
-    if (list.isEmpty) return null;
-    return list[0];
-  }
-
   ///////////////////////////////////////////////////////////////////////////////
   /// Settings
   ///////////////////////////////////////////////////////////////////////////////
@@ -251,13 +203,13 @@ class Storage {
     await _prefs.setString(_settingsKey, jsonEncode(settings.toJson()));
   }
 
-  static Settings? getSettings() {
+  static Settings getSettings() {
     final raw = _prefs.getString(_settingsKey);
-    if (raw == null) return null;
+    if (raw == null) return Settings();
     try {
       return Settings.fromJson(jsonDecode(raw) as Map<String, dynamic>);
     } catch (_) {
-      return null;
+      return Settings();
     }
   }
 

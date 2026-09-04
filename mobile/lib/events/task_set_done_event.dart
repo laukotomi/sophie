@@ -1,11 +1,14 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:rrule/rrule.dart';
+import 'package:sophie/events/app_navigate_to_screen_event.dart';
 import 'package:sophie/events/task_saved_event.dart';
 import 'package:sophie/events/task_already_done_event.dart';
 import 'package:sophie/main.dart';
+import 'package:sophie/models/app_screen.dart';
 import 'package:sophie/models/task.dart';
 import 'package:sophie/services/alert_notifications.dart';
+import 'package:sophie/services/app_events.dart';
 import 'package:sophie/services/backend_task.dart';
 import 'package:sophie/services/task_events.dart';
 import 'package:sophie/utils/task_utils.dart';
@@ -53,6 +56,7 @@ class TaskSetDoneEvent extends TaskEvent {
     List<Task> tasks,
     Function setState,
   ) async {
+    await AppEventBus.instance.emit(AppNavigateToScreenEvent(AppScreen.tasks));
     final task = tasks.firstWhere((t) => t.id == taskId);
 
     if (!kIsWeb) {

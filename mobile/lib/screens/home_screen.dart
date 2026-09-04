@@ -15,7 +15,6 @@ import 'package:sophie/events/task_sync_event.dart';
 import 'package:sophie/main.dart';
 import 'package:sophie/models/app_screen.dart';
 import 'package:sophie/models/dashboard_data.dart';
-import 'package:sophie/screens/snooze_picker_screen.dart';
 import 'package:sophie/services/app_events.dart';
 import 'package:sophie/services/backend.dart';
 import 'package:sophie/screens/notes_screen.dart';
@@ -178,22 +177,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         getIt.registerSingleton(
           UserService(currentUserId: data.user.id, users: data.users),
         );
-      }
-
-      final snooze = Storage.tryGetPendingSnooze();
-      if (snooze != null) {
-        // Defer until the navigator finishes its current transition (e.g. initial route on cold start).
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          navigatorKey.currentState?.push(
-            MaterialPageRoute(
-              builder: (_) => SnoozePickerScreen(
-                alarmId: snooze.alarmId,
-                taskId: snooze.taskId,
-                body: snooze.body,
-              ),
-            ),
-          );
-        });
       }
     }
   }
