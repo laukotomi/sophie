@@ -157,10 +157,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       } else {
         // Some platforms may not support direct save dialogs with bytes.
         // Fallback to browser-style download prompt if available.
-        saveBytesToBrowserDownload(
-          bytes: bytes,
+        downloadUrlInBrowser(
+          url: 'data:application/json;base64,${base64Encode(bytes)}',
           filename: filename,
-          mimeType: 'application/json',
         );
         ScaffoldMessenger.of(
           context,

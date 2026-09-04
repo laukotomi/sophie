@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { loginTestUser, requestJson, TEST_USER1, TEST_USER2 } from './harness';
+import { type AuthenticatedSession, loginTestUser, requestJson, TEST_USER1, TEST_USER2 } from './harness';
 import { count, eq } from 'drizzle-orm';
 import { task as taskTable } from '../src/db/schema';
 import { TaskData } from '../src/models';
@@ -19,27 +19,27 @@ describe('Task API integration', () => {
     });
 
     it('can delete a non-existent task without error', async () => {
-        const token = await loginTestUser(TEST_USER1);
-        await deleteTask(false, token, 'non-existent-task-id');
+        const session = await loginTestUser(TEST_USER1);
+        await deleteTask(false, session, 'non-existent-task-id');
     });
 
     it('can delete a non-existent task group without error', async () => {
-        const token = await loginTestUser(TEST_USER1);
-        await deleteTask(true, token, 'non-existent-task-id');
+        const session = await loginTestUser(TEST_USER1);
+        await deleteTask(true, session, 'non-existent-task-id');
     });
 
     it('can create a task', async () => {
-        const token = await loginTestUser(TEST_USER1);
-        await createTaskForUser(token);
+        const session = await loginTestUser(TEST_USER1);
+        await createTaskForUser(session);
     });
 
     it('cannot delete a task that belongs to another user', async () => {
-        const token1 = await loginTestUser(TEST_USER1);
-        const token2 = await loginTestUser(TEST_USER2);
-        const task = await createTaskForUser(token1);
+        const session1 = await loginTestUser(TEST_USER1);
+        const session2 = await loginTestUser(TEST_USER2);
+        const task = await createTaskForUser(session1);
 
         const res = await requestJson('/api/tasks', {
-            token: token2,
+            session: session2,
             method: 'DELETE',
             body: { taskId: task.taskId },
         });
@@ -48,12 +48,12 @@ describe('Task API integration', () => {
     });
 
     it('cannot delete a task group that belongs to another user', async () => {
-        const token1 = await loginTestUser(TEST_USER1);
-        const token2 = await loginTestUser(TEST_USER2);
-        const task = await createTaskForUser(token1);
+        const session1 = await loginTestUser(TEST_USER1);
+        const session2 = await loginTestUser(TEST_USER2);
+        const task = await createTaskForUser(session1);
 
         const res = await requestJson('/api/tasks/group', {
-            token: token2,
+            session: session2,
             method: 'DELETE',
             body: { taskId: task.taskId },
         });
@@ -62,66 +62,66 @@ describe('Task API integration', () => {
     });
 
     it('can delete its own task', async () => {
-        const token = await loginTestUser(TEST_USER1);
-        const task = await createTaskForUser(token);
+        const session = await loginTestUser(TEST_USER1);
+        const task = await createTaskForUser(session);
 
-        await deleteTask(false, token, task.taskId);
+        await deleteTask(false, session, task.taskId);
     });
 
     it('can delete its own task group', async () => {
-        const token = await loginTestUser(TEST_USER1);
+        const session = await loginTestUser(TEST_USER1);
         const taskId = randomUUID();
-        const task = await createTaskForUser(token, {
+        const task = await createTaskForUser(session, {
             taskId,
             recurringGroupId: taskId,
         });
-        await createTaskForUser(token, {
+        await createTaskForUser(session, {
             recurringGroupId: taskId,
         });
 
-        await deleteTask(true, token, task.taskId);
+        await deleteTask(true, session, task.taskId);
     });
 
     it('can set task done and undone', async () => {
-        const token = await loginTestUser(TEST_USER1);
-        const task = await createTaskForUser(token);
+        const session = await loginTestUser(TEST_USER1);
+        const task = await createTaskForUser(session);
 
-        await setTaskDone(token, task.taskId, new Date());
-        await setTaskDone(token, task.taskId, null);
+        await setTaskDone(session, task.taskId, new Date());
+        await setTaskDone(session, task.taskId, null);
     });
 
     it('can set task done and undone when collaborator', async () => {
-        const token1 = await loginTestUser(TEST_USER1);
-        const token2 = await loginTestUser(TEST_USER2);
-        const task = await createTaskForUser(token1, {
+        const session1 = await loginTestUser(TEST_USER1);
+        const session2 = await loginTestUser(TEST_USER2);
+        const task = await createTaskForUser(session1, {
             collaboratorIds: [TEST_USER2.id],
         });
 
-        await setTaskDone(token2, task.taskId, new Date());
-        await setTaskDone(token2, task.taskId, null);
+        await setTaskDone(session2, task.taskId, new Date());
+        await setTaskDone(session2, task.taskId, null);
     });
 
     it('keeps the owner when a collaborator creates the next recurring task', async () => {
-        const token1 = await loginTestUser(TEST_USER1);
-        const token2 = await loginTestUser(TEST_USER2);
+        const session1 = await loginTestUser(TEST_USER1);
+        const session2 = await loginTestUser(TEST_USER2);
         const taskId = randomUUID();
-        const task = await createTaskForUser(token1, {
+        const task = await createTaskForUser(session1, {
             taskId,
             recurringGroupId: taskId,
             collaboratorIds: [TEST_USER2.id],
         }, TEST_USER1.id);
 
-        await createTaskForUser(token2, {
+        await createTaskForUser(session2, {
             recurringGroupId: task.taskId,
             collaboratorIds: [TEST_USER2.id],
         }, TEST_USER1.id);
     });
 
     it('rejects creating the next recurring task without collaborator access', async () => {
-        const token1 = await loginTestUser(TEST_USER1);
-        const token2 = await loginTestUser(TEST_USER2);
+        const session1 = await loginTestUser(TEST_USER1);
+        const session2 = await loginTestUser(TEST_USER2);
         const taskId = randomUUID();
-        const task = await createTaskForUser(token1, {
+        const task = await createTaskForUser(session1, {
             taskId,
             recurringGroupId: taskId,
         });
@@ -131,7 +131,7 @@ describe('Task API integration', () => {
 
         const res = await requestJson('/api/tasks', {
             method: 'POST',
-            token: token2,
+            session: session2,
             body: nextTask,
         });
 
@@ -139,13 +139,13 @@ describe('Task API integration', () => {
     });
 
     it('rejects marking an already completed task done again', async () => {
-        const token = await loginTestUser(TEST_USER1);
-        const task = await createTaskForUser(token);
+        const session = await loginTestUser(TEST_USER1);
+        const task = await createTaskForUser(session);
 
-        await setTaskDone(token, task.taskId, new Date());
+        await setTaskDone(session, task.taskId, new Date());
         const res = await requestJson('/api/tasks', {
             method: 'PATCH',
-            token,
+            session: session,
             body: { taskId: task.taskId, doneAt: new Date().toISOString() },
         });
 
@@ -154,10 +154,10 @@ describe('Task API integration', () => {
     });
 
     it('returns not found when marking a missing task done', async () => {
-        const token = await loginTestUser(TEST_USER1);
+        const session = await loginTestUser(TEST_USER1);
         const res = await requestJson('/api/tasks', {
             method: 'PATCH',
-            token,
+            session: session,
             body: { taskId: randomUUID(), doneAt: new Date().toISOString() },
         });
 
@@ -166,47 +166,47 @@ describe('Task API integration', () => {
     });
 
     it('returns a task status to its owner and collaborators', async () => {
-        const token1 = await loginTestUser(TEST_USER1);
-        const token2 = await loginTestUser(TEST_USER2);
-        const task = await createTaskForUser(token1, {
+        const session1 = await loginTestUser(TEST_USER1);
+        const session2 = await loginTestUser(TEST_USER2);
+        const task = await createTaskForUser(session1, {
             collaboratorIds: [TEST_USER2.id],
         });
 
-        await expectTaskStatus(token1, task.taskId, false);
-        await setTaskDone(token1, task.taskId, new Date());
-        await expectTaskStatus(token2, task.taskId, true);
+        await expectTaskStatus(session1, task.taskId, false);
+        await setTaskDone(session1, task.taskId, new Date());
+        await expectTaskStatus(session2, task.taskId, true);
     });
 
     it('does not return task status to non-collaborators', async () => {
-        const token1 = await loginTestUser(TEST_USER1);
-        const token2 = await loginTestUser(TEST_USER2);
-        const task = await createTaskForUser(token1);
+        const session1 = await loginTestUser(TEST_USER1);
+        const session2 = await loginTestUser(TEST_USER2);
+        const task = await createTaskForUser(session1);
 
         const res = await requestJson(`/api/tasks/${task.taskId}/status`, {
             method: 'GET',
-            token: token2,
+            session: session2,
         });
 
         expect(res.status).toBe(403);
     });
 
     it('returns not found for an unknown task status', async () => {
-        const token = await loginTestUser(TEST_USER1);
+        const session = await loginTestUser(TEST_USER1);
         const res = await requestJson(`/api/tasks/${randomUUID()}/status`, {
             method: 'GET',
-            token,
+            session: session,
         });
 
         expect(res.status).toBe(404);
     });
 
     it('can create a task multiple times with the same taskId', async () => {
-        const token = await loginTestUser(TEST_USER1);
+        const session = await loginTestUser(TEST_USER1);
         const taskId = randomUUID();
 
         const timestamp = new Date();
-        await createTaskForUser(token, { taskId, timestamp });
-        await createTaskForUser(token, { taskId, text: 'updated text', timestamp });
+        await createTaskForUser(session, { taskId, timestamp });
+        await createTaskForUser(session, { taskId, text: 'updated text', timestamp });
     });
 });
 
@@ -226,12 +226,12 @@ function buildTaskData(taskData?: Partial<TaskData>): TaskData {
     };
 }
 
-async function createTaskForUser(token: string, taskData?: Partial<TaskData>, expectedOwner?: string) {
+async function createTaskForUser(session: AuthenticatedSession, taskData?: Partial<TaskData>, expectedOwner?: string) {
     const task = buildTaskData(taskData);
 
     const res = await requestJson('/api/tasks', {
         method: 'POST',
-        token: token,
+        session,
         body: task,
     });
 
@@ -259,10 +259,10 @@ async function createTaskForUser(token: string, taskData?: Partial<TaskData>, ex
     return task;
 }
 
-async function setTaskDone(token: string, taskId: string, doneAt: Date | null) {
+async function setTaskDone(session: AuthenticatedSession, taskId: string, doneAt: Date | null) {
     const res = await requestJson('/api/tasks', {
         method: 'PATCH',
-        token: token,
+        session,
         body: {
             taskId: taskId,
             doneAt: doneAt ? doneAt.toISOString() : null,
@@ -286,18 +286,18 @@ async function setTaskDone(token: string, taskId: string, doneAt: Date | null) {
     }
 }
 
-async function expectTaskStatus(token: string, taskId: string, done: boolean) {
-    const res = await requestJson(`/api/tasks/${taskId}/status`, { method: 'GET', token });
+async function expectTaskStatus(session: AuthenticatedSession, taskId: string, done: boolean) {
+    const res = await requestJson(`/api/tasks/${taskId}/status`, { method: 'GET', session });
 
     expect(res.status).toBe(200);
     await expect(res.json()).resolves.toEqual({ done });
 }
 
-async function deleteTask(group: boolean, token: string, taskId: string) {
+async function deleteTask(group: boolean, session: AuthenticatedSession, taskId: string) {
     const uri = group ? '/api/tasks/group' : '/api/tasks';
     const res = await requestJson(uri, {
         method: 'DELETE',
-        token: token,
+        session,
         body: { taskId: taskId },
     });
 

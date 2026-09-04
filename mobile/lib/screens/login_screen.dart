@@ -6,9 +6,14 @@ import 'package:sophie/services/backend.dart';
 import 'package:sophie/services/storage.dart';
 
 class LoginScreen extends StatefulWidget {
-  final Future<void> Function(String token, String serverUrl) onLoggedIn;
+  final Future<void> Function(BackendClient client) onLoggedIn;
+  final Future<void> Function() onOfflineMode;
 
-  const LoginScreen({super.key, required this.onLoggedIn});
+  const LoginScreen({
+    super.key,
+    required this.onLoggedIn,
+    required this.onOfflineMode,
+  });
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -53,19 +58,20 @@ class _LoginScreenState extends State<LoginScreen> {
     final serverUrl = _serverUrlController.text.trim();
 
     try {
-      final client = BackendClient(baseUrl: serverUrl);
-      final token = await client.login(
+      final client = await BackendClient.create(baseUrl: serverUrl);
+      await client.login(
         _emailController.text.trim(),
         _passwordController.text,
       );
 
-      await Storage.setAuthToken(token);
+      await Storage.setCsrfToken(client.csrfToken);
+      await Storage.setOfflineMode(false);
       await Storage.setServerUrl(serverUrl);
 
-      await widget.onLoggedIn(token, serverUrl);
+      await widget.onLoggedIn(client);
     } on UnauthorizedException {
       setState(() => _errorMessage = 'Invalid email or password.');
-    } catch (_) {
+    } catch (e) {
       setState(() => _errorMessage = 'Something went wrong. Please try again.');
     } finally {
       setState(() => _loading = false);
@@ -97,7 +103,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
     if (!mounted || confirmed != true) return;
 
-    await Storage.setAuthToken('');
+    await Storage.setOfflineMode(true);
 
     await Storage.saveDashboardData(
       DashboardData(
@@ -112,7 +118,7 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
     );
 
-    await widget.onLoggedIn('', '');
+    await widget.onOfflineMode();
   }
 
   @override

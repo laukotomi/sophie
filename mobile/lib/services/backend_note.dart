@@ -1,4 +1,4 @@
-import 'package:http/http.dart' as http;
+import 'package:dio/dio.dart';
 import 'package:sophie/events/note_saved_event.dart';
 import 'package:sophie/models/note_collaborator.dart';
 import 'dart:convert';
@@ -14,18 +14,17 @@ class NoteLockedException implements Exception {
 class BackendNote {
   final Duration timeout;
   final String baseUrl;
-  final Map<String, String> Function(bool json) getHeaders;
   final Future<void> Function(int statusCode) checkUnauthorized;
+  final Dio dio;
 
   BackendNote({
     required this.baseUrl,
-    required this.getHeaders,
     required this.checkUnauthorized,
     required this.timeout,
+    required this.dio,
   });
 
-  Future<http.MultipartFile> _buildMultipartFile(
-    String field,
+  Future<MultipartFile> _buildMultipartFile(
     String path,
     String filename,
   ) async {
@@ -46,13 +45,13 @@ class BackendNote {
       }
 
       final bytes = base64Decode(Uri.decodeComponent(payload));
-      return http.MultipartFile.fromBytes(field, bytes, filename: filename);
+      return MultipartFile.fromBytes(bytes, filename: filename);
     }
 
-    return http.MultipartFile.fromPath(field, path, filename: filename);
+    return MultipartFile.fromFile(path, filename: filename);
   }
 
-  Future<http.MultipartRequest> _buildNoteRequest({
+  Future<FormData> _buildNoteRequest({
     required String method,
     required String noteId,
     required String text,
@@ -64,34 +63,34 @@ class BackendNote {
     required List<({String id, String path, String name})> files,
     required DateTime timestamp,
   }) async {
-    final request =
-        http.MultipartRequest(method, Uri.parse('$baseUrl/api/notes'))
-          ..headers.addAll(getHeaders(false))
-          ..fields['text'] = text
-          ..fields['timestamp'] = timestamp.toUtc().toIso8601String()
-          ..fields['noteId'] = noteId
-          ..fields['dontFold'] = dontFold.toString()
-          ..fields['todoList'] = todoList.toString();
+    final request = FormData.fromMap({
+      'text': text,
+      'timestamp': timestamp.toUtc().toIso8601String(),
+      'noteId': noteId,
+      'dontFold': dontFold.toString(),
+      'todoList': todoList.toString(),
+    });
 
     if (collaborators.isNotEmpty) {
-      request.fields['collaborators'] = jsonEncode(
+      request.fields.add(MapEntry('collaborators', jsonEncode(
         collaborators
             .map((c) => {'userId': c.userId, 'right': c.right.toJson()})
             .toList(),
-      );
+          )));
     }
     if (fixedPosition != null) {
-      request.fields['fixedPosition'] = fixedPosition.toString();
+      request.fields.add(MapEntry('fixedPosition', fixedPosition.toString()));
     }
     if (color != null) {
-      request.fields['color'] = color;
+      request.fields.add(MapEntry('color', color));
     }
 
     for (final file in files) {
-      request.fields['fileIds'] = file.id;
-      request.files.add(
-        await _buildMultipartFile('files', file.path, file.name),
-      );
+      request.fields.add(MapEntry('fileIds', file.id));
+      request.files.add(MapEntry(
+        'files',
+        await _buildMultipartFile(file.path, file.name),
+      ));
     }
     return request;
   }
@@ -111,11 +110,13 @@ class BackendNote {
       timestamp: event.createdAt,
     );
 
-    final response = await http.Response.fromStream(
-      await request.send().timeout(timeout),
+    final response = await dio.request(
+      '$baseUrl/api/notes',
+      data: request,
+      options: Options(method: event.isNew ? 'POST' : 'PUT'),
     );
 
-    await checkUnauthorized(response.statusCode);
+    await checkUnauthorized(response.statusCode!);
     if (response.statusCode == 403) throw UnauthorizedException();
     if (response.statusCode == 404) throw NotFoundException();
     if (response.statusCode != (event.isNew ? 201 : 204)) {
@@ -127,46 +128,40 @@ class BackendNote {
   /// Returns the latest note text on success.
   /// Throws [NoteLockedException] if another user holds the lock.
   Future<NoteLockResult> acquireNoteLock(String noteId) async {
-    final response = await http
-        .post(
-          Uri.parse('$baseUrl/api/notes/edit'),
-          headers: getHeaders(true),
-          body: jsonEncode({'noteId': noteId}),
-        )
-        .timeout(timeout);
+    final response = await dio.post(
+      '$baseUrl/api/notes/edit',
+      data: jsonEncode({'noteId': noteId}),
+      options: Options(contentType: Headers.jsonContentType),
+    );
 
-    await checkUnauthorized(response.statusCode);
+    await checkUnauthorized(response.statusCode!);
     if (response.statusCode == 423) throw NoteLockedException();
     if (response.statusCode == 403) throw UnauthorizedException();
     if (response.statusCode == 404) throw NotFoundException();
     if (response.statusCode != 200) {
       throw Exception('Failed to acquire note lock: ${response.statusCode}');
     }
-    final json = jsonDecode(response.body) as Map<String, dynamic>;
+    final json = jsonDecode(response.data as String) as Map<String, dynamic>;
     return NoteLockResult.fromJson(json);
   }
 
   Future<void> releaseNoteLock(String noteId) async {
-    await http
-        .delete(
-          Uri.parse('$baseUrl/api/notes/edit'),
-          headers: getHeaders(true),
-          body: jsonEncode({'noteId': noteId}),
-        )
-        .timeout(timeout);
+    await dio.delete(
+      '$baseUrl/api/notes/edit',
+      data: jsonEncode({'noteId': noteId}),
+      options: Options(contentType: Headers.jsonContentType),
+    );
     // Fire-and-forget: ignore errors — lock will expire on its own.
   }
 
   Future<void> refreshNoteLock(String noteId) async {
-    final response = await http
-        .patch(
-          Uri.parse('$baseUrl/api/notes/edit'),
-          headers: getHeaders(true),
-          body: jsonEncode({'noteId': noteId}),
-        )
-        .timeout(timeout);
+    final response = await dio.patch(
+      '$baseUrl/api/notes/edit',
+      data: jsonEncode({'noteId': noteId}),
+      options: Options(contentType: Headers.jsonContentType),
+    );
 
-    await checkUnauthorized(response.statusCode);
+    await checkUnauthorized(response.statusCode!);
     if (response.statusCode == 409) throw Exception('Lock not held');
     if (response.statusCode != 204) {
       throw Exception('Failed to refresh note lock: ${response.statusCode}');
@@ -174,15 +169,13 @@ class BackendNote {
   }
 
   Future<void> deleteNote(String noteId) async {
-    final response = await http
-        .delete(
-          Uri.parse('$baseUrl/api/notes'),
-          headers: getHeaders(true),
-          body: jsonEncode({'noteId': noteId}),
-        )
-        .timeout(timeout);
+    final response = await dio.delete(
+      '$baseUrl/api/notes',
+      data: jsonEncode({'noteId': noteId}),
+      options: Options(contentType: Headers.jsonContentType),
+    );
 
-    await checkUnauthorized(response.statusCode);
+    await checkUnauthorized(response.statusCode!);
     if (response.statusCode == 403) throw UnauthorizedException();
     if (response.statusCode == 404) throw NotFoundException();
     if (response.statusCode != 204) {
@@ -191,23 +184,19 @@ class BackendNote {
   }
 
   Future<List<NoteHistoryEntry>> getNoteHistory(String noteId) async {
-    final response = await http
-        .get(
-          Uri.parse(
-            '$baseUrl/api/notes/history?noteId=${Uri.encodeQueryComponent(noteId)}',
-          ),
-          headers: getHeaders(false),
-        )
-        .timeout(timeout);
+    final response = await dio.get(
+      '$baseUrl/api/notes/history',
+      queryParameters: {'noteId': noteId},
+    );
 
-    await checkUnauthorized(response.statusCode);
+    await checkUnauthorized(response.statusCode!);
     if (response.statusCode == 403) throw UnauthorizedException();
     if (response.statusCode == 404) throw NotFoundException();
     if (response.statusCode != 200) {
       throw Exception('Failed to load note history: ${response.statusCode}');
     }
 
-    final list = jsonDecode(response.body) as List<dynamic>;
+    final list = jsonDecode(response.data as String) as List<dynamic>;
     return list
         .map((e) => NoteHistoryEntry.fromJson(e as Map<String, dynamic>))
         .toList();

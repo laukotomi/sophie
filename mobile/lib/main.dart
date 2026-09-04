@@ -29,48 +29,55 @@ void main() async {
 
   runApp(
     MainApp(
-      initialToken: Storage.authToken,
+      initialCsrfToken: Storage.csrfToken,
       initialServerUrl: Storage.serverUrl,
     ),
   );
 }
 
 class MainApp extends StatefulWidget {
-  final String? initialToken;
+  final String? initialCsrfToken;
   final String? initialServerUrl;
 
-  const MainApp({super.key, this.initialToken, this.initialServerUrl});
+  const MainApp({super.key, this.initialCsrfToken, this.initialServerUrl});
 
   @override
   State<MainApp> createState() => _MainAppState();
 }
 
 class _MainAppState extends State<MainApp> {
-  String? _token;
+  bool _authenticated = false;
 
   @override
   void initState() {
     super.initState();
-    _token = widget.initialToken;
-    if (_token != null) {
-      _onLoggedIn(_token!, widget.initialServerUrl);
+    if (widget.initialCsrfToken != null) {
+      _onLoggedIn(widget.initialCsrfToken!, widget.initialServerUrl);
     }
   }
 
-  Future<void> _onLoggedIn(String token, String? serverUrl) async {
-    if (token.isNotEmpty && serverUrl != null) {
-      final client = BackendClient(baseUrl: serverUrl, token: token);
+  Future<void> _onLoggedIn(String csrfToken, String? serverUrl) async {
+    if (csrfToken.isNotEmpty && serverUrl != null) {
+      if (!kIsWeb) {
+        await Alerts.requestPermissions([AlertType.silent]);
+      }
+
+      final client = await BackendClient.create(
+        baseUrl: serverUrl,
+        csrfToken: csrfToken,
+      );
       getIt.registerSingleton(client);
       getIt.registerSingleton(client.note);
       getIt.registerSingleton(client.task);
       getIt.registerSingleton(client.noteFile);
-
-      await Alerts.requestPermissions([AlertType.silent]);
     }
+    if (mounted) {
+      setState(() => _authenticated = true);
+    }
+  }
 
-    setState(() {
-      _token = token;
-    });
+  Future<void> _enterOfflineMode() async {
+    if (mounted) setState(() => _authenticated = false);
   }
 
   Future<void> _onLoggedOut() async {
@@ -80,7 +87,7 @@ class _MainAppState extends State<MainApp> {
       await Alerts.clear();
     }
     setState(() {
-      _token = null;
+      _authenticated = false;
     });
   }
 
@@ -111,11 +118,15 @@ class _MainAppState extends State<MainApp> {
           ),
         );
       },
-      home: _token == null
-          ? LoginScreen(onLoggedIn: _onLoggedIn)
+      home: !_authenticated && !Storage.offlineMode
+          ? LoginScreen(
+              onLoggedIn: (client) =>
+                  _onLoggedIn(client.csrfToken, client.baseUrl),
+              onOfflineMode: _enterOfflineMode,
+            )
           : HomeScreen(
               onLoggedOut: _onLoggedOut,
-              offlineMode: _token != null && _token!.isEmpty,
+              offlineMode: Storage.offlineMode,
             ),
     );
   }

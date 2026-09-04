@@ -5,6 +5,11 @@ import { auth } from '../src/auth';
 let sql: postgres.Sql | null = null;
 let appFetch: ((request: Request) => Response | Promise<Response>) | null = null;
 
+export type AuthenticatedSession = {
+    cookie: string;
+    csrfToken: string;
+};
+
 export const TEST_USER1: User = {
     id: '', // will be set after registration
     email: 'test1@example.com',
@@ -79,7 +84,7 @@ export async function request(path: string, init?: RequestInit) {
 
 export type JsonRequest = {
     method: string;
-    token?: string;
+    session?: AuthenticatedSession;
     body?: any;
     others?: RequestInit;
 }
@@ -89,7 +94,8 @@ export async function requestJson(path: string, data: JsonRequest) {
         method: data.method,
         headers: {
             'content-type': 'application/json',
-            ...(data.token ? { 'authorization': `Bearer ${data.token}` } : {}),
+            ...(data.session ? { cookie: data.session.cookie } : {}),
+            ...(data.session ? { 'x-csrf-token': data.session.csrfToken } : {}),
             ...data.others?.headers
         },
         body: JSON.stringify(data.body),
@@ -128,10 +134,19 @@ export async function loginTestUser(user: User) {
         throw new Error(`Failed to login test user: ${res.status} ${await res.text()}`);
     }
 
-    const body = await res.json() as { token?: string };
-    if (!body.token) {
-        throw new Error('Token endpoint returned no bearer token');
+    const setCookie = res.headers.get('set-cookie');
+    if (!setCookie) {
+        throw new Error('Token endpoint did not set a session cookie');
+    }
+    const cookie = setCookie.split(';', 1)[0];
+
+    const csrfResponse = await request('/api/token/csrf', {
+        headers: { cookie },
+    });
+    const csrfBody = await csrfResponse.json() as { csrfToken?: string };
+    if (!csrfResponse.ok || !csrfBody.csrfToken) {
+        throw new Error('CSRF endpoint returned no token');
     }
 
-    return body.token;
+    return { cookie, csrfToken: csrfBody.csrfToken };
 }

@@ -1,11 +1,12 @@
 import 'dart:convert';
-import 'package:http/http.dart' as http;
+import 'package:dio/dio.dart';
 import 'package:sophie/events/app_logout_event.dart';
 import 'package:sophie/models/dashboard_data.dart';
 import 'package:sophie/services/app_events.dart';
 import 'package:sophie/services/backend_note.dart';
 import 'package:sophie/services/backend_note_file.dart';
 import 'package:sophie/services/backend_task.dart';
+import 'package:sophie/services/backend_dio.dart';
 
 class NotFoundException implements Exception {
   const NotFoundException();
@@ -19,13 +20,30 @@ class BackendClient {
   final Duration _timeout;
 
   final String baseUrl;
-  String? _token;
+  String? _csrfToken;
+  final Dio _dio;
 
-  BackendClient({
+  BackendClient._({
     required this.baseUrl,
-    this._token,
+    this._csrfToken,
     this._timeout = const Duration(seconds: 10),
-  });
+    required this._dio,
+  }) {
+    if (_csrfToken != null) {
+      _dio.options.headers['X-CSRF-Token'] = _csrfToken!;
+    }
+  }
+
+  static Future<BackendClient> create({
+    required String baseUrl,
+    String? csrfToken,
+    Duration timeout = const Duration(seconds: 10),
+  }) async => BackendClient._(
+    baseUrl: baseUrl,
+    csrfToken: csrfToken,
+    timeout: timeout,
+    dio: await createBackendDio(backendDioOptions(timeout)),
+  );
 
   Future<void> _checkUnauthorized(int statusCode) async {
     if (statusCode == 401) {
@@ -34,79 +52,75 @@ class BackendClient {
     }
   }
 
-  Map<String, String> _getHeaders(bool json) {
-    final headers = <String, String>{};
-    if (_token != null) {
-      headers['Authorization'] = 'Bearer $_token';
-    }
-    if (json) {
-      headers['Content-Type'] = 'application/json';
-    }
-    return headers;
-  }
-
   BackendTask get task => BackendTask(
     baseUrl: baseUrl,
-    getHeaders: _getHeaders,
     checkUnauthorized: _checkUnauthorized,
     timeout: _timeout,
+    dio: _dio,
   );
 
   BackendNote get note => BackendNote(
     baseUrl: baseUrl,
-    getHeaders: _getHeaders,
     checkUnauthorized: _checkUnauthorized,
     timeout: _timeout,
+    dio: _dio,
   );
 
   BackendNoteFile get noteFile => BackendNoteFile(
     baseUrl: baseUrl,
-    getHeaders: _getHeaders,
     checkUnauthorized: _checkUnauthorized,
     timeout: _timeout,
+    dio: _dio,
   );
 
   Future<void> logout() async {
     try {
-      await http
-          .delete(Uri.parse('$baseUrl/api/token'), headers: _getHeaders(false))
-          .timeout(_timeout);
+      await _dio.delete('$baseUrl/api/token');
     } catch (_) {
       // Best-effort: local logout proceeds regardless of network/server errors.
     }
   }
 
   Future<String> login(String email, String password) async {
-    final response = await http
-        .post(
-          Uri.parse('$baseUrl/api/token'),
-          headers: {'Content-Type': 'application/json'},
-          body: jsonEncode({'email': email, 'password': password}),
-        )
-        .timeout(_timeout);
+    final response = await _dio.post(
+      '$baseUrl/api/token',
+      data: jsonEncode({'email': email, 'password': password}),
+      options: Options(contentType: Headers.jsonContentType),
+    );
 
-    await _checkUnauthorized(response.statusCode);
+    await _checkUnauthorized(response.statusCode!);
     if (response.statusCode != 200) {
       throw Exception('Login failed: ${response.statusCode}');
     }
 
-    final json = jsonDecode(response.body) as Map<String, dynamic>;
-    _token = json['token'] as String;
-    return _token!;
+    await acquireCsrfToken();
+    return _csrfToken!;
+  }
+
+  String get csrfToken => _csrfToken!;
+
+  Future<String> acquireCsrfToken() async {
+    final response = await _dio.get('$baseUrl/api/token/csrf');
+    await _checkUnauthorized(response.statusCode!);
+    if (response.statusCode != 200) {
+      throw Exception('Failed to acquire CSRF token: ${response.statusCode}');
+    }
+    final json = jsonDecode(response.data as String) as Map<String, dynamic>;
+    _csrfToken = json['csrfToken'] as String;
+    _dio.options.headers['X-CSRF-Token'] = _csrfToken!;
+    return _csrfToken!;
   }
 
   Future<DashboardData> getDashboardData() async {
-    final response = await http
-        .get(Uri.parse('$baseUrl/api/dashboard'), headers: _getHeaders(false))
-        .timeout(_timeout);
+    final response = await _dio.get('$baseUrl/api/dashboard');
 
-    await _checkUnauthorized(response.statusCode);
+    await _checkUnauthorized(response.statusCode!);
     if (response.statusCode != 200) {
       throw Exception('Failed to load dashboard data: ${response.statusCode}');
     }
 
     return DashboardData.fromJson(
-      jsonDecode(response.body) as Map<String, dynamic>,
+      jsonDecode(response.data as String) as Map<String, dynamic>,
     );
   }
 }

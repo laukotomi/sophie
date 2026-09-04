@@ -1,7 +1,8 @@
 import { Hono } from 'hono';
-import { auth } from '../auth.js';
+import { auth, createCsrfToken } from '../auth.js';
+import { requireAuth, type AuthVariables } from '../middleware.js';
 
-const token = new Hono();
+const token = new Hono<{ Variables: AuthVariables }>();
 
 token.post('/', async (c) => {
     const body = await c.req.json().catch(() => null);
@@ -19,24 +20,23 @@ token.post('/', async (c) => {
         return c.json({ error: 'Invalid credentials' }, 401);
     }
 
-    const bearerToken = result.headers.get('set-auth-token');
-    if (!bearerToken) {
-        return c.json({ error: 'Failed to issue token' }, 500);
+    const setCookie = result.headers.get('set-cookie');
+    if (setCookie) {
+        c.header('Set-Cookie', setCookie);
     }
 
-    return c.json({ token: bearerToken });
+    return c.json({ success: true });
 });
 
-token.delete('/', async (c) => {
-    const authHeader = c.req.header('Authorization');
-    const bearerToken = authHeader?.match(/^Bearer\s+(.+)$/i)?.[1];
+token.get('/csrf', requireAuth, (c) => {
+    return c.json({ csrfToken: createCsrfToken(c.get('session').token) });
+});
 
-    if (bearerToken) {
-        await auth.api.revokeSession({
-            body: { token: bearerToken },
-            headers: c.req.raw.headers,
-        }).catch(() => null);
-    }
+token.delete('/', requireAuth, async (c) => {
+    await auth.api.revokeSession({
+        body: { token: c.get('session').token },
+        headers: c.req.raw.headers,
+    }).catch(() => null);
 
     return c.json({ success: true });
 });

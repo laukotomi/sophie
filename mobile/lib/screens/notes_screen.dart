@@ -315,34 +315,41 @@ class _NotesScreenState extends State<NotesScreen> {
                       ),
                     ],
                   )
-                : SingleChildScrollView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    controller: _scrollController,
-                    padding: const EdgeInsets.all(4),
-                    child: Column(
-                      children: [
-                        for (
-                          var index = 0;
-                          index < filtered.length;
-                          index++
-                        ) ...[
-                          if (index > 0) const SizedBox(height: 8),
-                          Builder(
-                            builder: (context) {
-                              final note = filtered[index];
-                              return NoteCard(
-                                key: _noteKeys.putIfAbsent(
-                                  note.id,
-                                  GlobalKey.new,
-                                ),
-                                note: note,
-                                scrollController: _scrollController,
-                                allowOverlay: widget.isActive,
-                              );
-                            },
-                          ),
-                        ],
-                      ],
+                : LayoutBuilder(
+                    builder: (context, constraints) => SingleChildScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      controller: _scrollController,
+                      padding: const EdgeInsets.all(4),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: constraints.maxHeight - 8,
+                        ),
+                        child: Column(
+                          children: [
+                            for (
+                              var index = 0;
+                              index < filtered.length;
+                              index++
+                            ) ...[
+                              if (index > 0) const SizedBox(height: 8),
+                              Builder(
+                                builder: (context) {
+                                  final note = filtered[index];
+                                  return NoteCard(
+                                    key: _noteKeys.putIfAbsent(
+                                      note.id,
+                                      GlobalKey.new,
+                                    ),
+                                    note: note,
+                                    scrollController: _scrollController,
+                                    allowOverlay: widget.isActive,
+                                  );
+                                },
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
                     ),
                   ),
           );

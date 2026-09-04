@@ -1,7 +1,3 @@
-void saveBytesToBrowserDownload({
-  required List<int> bytes,
-  required String filename,
-  String? mimeType,
-}) {
+void downloadUrlInBrowser({required String url, required String filename}) {
   throw UnsupportedError('Browser download is only available on web.');
 }

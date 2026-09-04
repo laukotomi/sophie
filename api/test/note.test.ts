@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { loginTestUser, request, requestJson, TEST_USER1, TEST_USER2 } from "./harness";
-import { NoteFormData } from "../src/models";
+import { type AuthenticatedSession, loginTestUser, request, requestJson, TEST_USER1, TEST_USER2 } from "./harness";
+import { NoteFormData, NoteRight } from "../src/models";
 import { randomUUID } from "crypto";
 import { count, eq } from "drizzle-orm";
 import { db } from "../src/db";
@@ -9,10 +9,10 @@ import { note as noteTable } from "../src/db/schema";
 
 describe('Note API integration', () => {
     it('can delete a non-existent note without error', async () => {
-        const token = await loginTestUser(TEST_USER1);
+        const session = await loginTestUser(TEST_USER1);
         const res = await requestJson('/api/notes', {
             method: 'DELETE',
-            token: token,
+            session: session,
             body: { noteId: 'non-existent-note-id' },
         });
 
@@ -20,17 +20,17 @@ describe('Note API integration', () => {
     });
 
     it('can create a note', async () => {
-        const token = await loginTestUser(TEST_USER1);
-        await createNoteForUser(token);
+        const session = await loginTestUser(TEST_USER1);
+        await createNoteForUser(session);
     });
 
     it('cannot delete a note that belongs to another user', async () => {
-        const token1 = await loginTestUser(TEST_USER1);
-        const token2 = await loginTestUser(TEST_USER2);
-        const note = await createNoteForUser(token1);
+        const session1 = await loginTestUser(TEST_USER1);
+        const session2 = await loginTestUser(TEST_USER2);
+        const note = await createNoteForUser(session1);
 
         const res = await requestJson('/api/notes', {
-            token: token2,
+            session: session2,
             method: 'DELETE',
             body: { noteId: note.noteId },
         });
@@ -39,11 +39,11 @@ describe('Note API integration', () => {
     });
 
     it('can delete its own note', async () => {
-        const token = await loginTestUser(TEST_USER1);
-        const note = await createNoteForUser(token);
+        const session = await loginTestUser(TEST_USER1);
+        const note = await createNoteForUser(session);
 
         const res = await requestJson('/api/notes', {
-            token: token,
+            session: session,
             method: 'DELETE',
             body: { noteId: note.noteId },
         });
@@ -59,71 +59,71 @@ describe('Note API integration', () => {
     });
 
     it('can create a task multiple times with the same taskId', async () => {
-        const token = await loginTestUser(TEST_USER1);
+        const session = await loginTestUser(TEST_USER1);
         const noteId = randomUUID();
 
         const timestamp = new Date();
-        await createNoteForUser(token, { noteId, timestamp });
-        await createNoteForUser(token, { noteId, text: 'updated text', timestamp });
+        await createNoteForUser(session, { noteId, timestamp });
+        await createNoteForUser(session, { noteId, text: 'updated text', timestamp });
     });
 
     it('cannot acquire lock if another user has it', async () => {
-        const token1 = await loginTestUser(TEST_USER1);
-        const token2 = await loginTestUser(TEST_USER2);
-        const note = await createNoteForUser(token1, {
+        const session1 = await loginTestUser(TEST_USER1);
+        const session2 = await loginTestUser(TEST_USER2);
+        const note = await createNoteForUser(session1, {
             collaborators: [{
-                right: 'edit',
+                right: NoteRight.Edit,
                 userId: TEST_USER2.id,
             }]
         });
 
         // Acquire lock for user 1
-        await testAcquireLock(token1, note.noteId, 200);
+        await testAcquireLock(session1, note.noteId, 200);
 
         // Attempt to acquire lock for user 2
-        await testAcquireLock(token2, note.noteId, 423);
+        await testAcquireLock(session2, note.noteId, 423);
     });
 
     it('cannot acquire lock if cannot edit the note', async () => {
-        const token1 = await loginTestUser(TEST_USER1);
-        const token2 = await loginTestUser(TEST_USER2);
-        const note = await createNoteForUser(token1, {
+        const session1 = await loginTestUser(TEST_USER1);
+        const session2 = await loginTestUser(TEST_USER2);
+        const note = await createNoteForUser(session1, {
             collaborators: [{
-                right: 'view',
+                right: NoteRight.View,
                 userId: TEST_USER2.id,
             }]
         });
 
-        await testAcquireLock(token2, note.noteId, 403);
+        await testAcquireLock(session2, note.noteId, 403);
     });
 
     it('can acquire lock multiple times', async () => {
-        const token = await loginTestUser(TEST_USER1);
-        const note = await createNoteForUser(token);
+        const session = await loginTestUser(TEST_USER1);
+        const note = await createNoteForUser(session);
 
         // Acquire lock
-        await testAcquireLock(token, note.noteId, 200);
+        await testAcquireLock(session, note.noteId, 200);
 
         // Acquire lock again
-        await testAcquireLock(token, note.noteId, 200);
+        await testAcquireLock(session, note.noteId, 200);
     });
 
     it('can release lock', async () => {
-        const token1 = await loginTestUser(TEST_USER1);
-        const token2 = await loginTestUser(TEST_USER2);
-        const note = await createNoteForUser(token1, {
+        const session1 = await loginTestUser(TEST_USER1);
+        const session2 = await loginTestUser(TEST_USER2);
+        const note = await createNoteForUser(session1, {
             collaborators: [{
-                right: 'edit',
+                right: NoteRight.Edit,
                 userId: TEST_USER2.id,
             }]
         });
 
         // Acquire lock for user 1
-        await testAcquireLock(token1, note.noteId, 200);
+        await testAcquireLock(session1, note.noteId, 200);
 
         // Release lock for user 1
         const res = await requestJson('/api/notes/edit', {
-            token: token1,
+            session: session1,
             method: 'DELETE',
             body: { noteId: note.noteId },
         });
@@ -131,17 +131,17 @@ describe('Note API integration', () => {
         expect(res.status).toBe(204);
 
         // Attempt to acquire lock for user 2
-        await testAcquireLock(token2, note.noteId, 200);
+        await testAcquireLock(session2, note.noteId, 200);
     });
 
     it('can refresh lock', async () => {
-        const token1 = await loginTestUser(TEST_USER1);
-        const note = await createNoteForUser(token1);
+        const session1 = await loginTestUser(TEST_USER1);
+        const note = await createNoteForUser(session1);
 
-        await testAcquireLock(token1, note.noteId, 200);
+        await testAcquireLock(session1, note.noteId, 200);
 
         const res = await requestJson('/api/notes/edit', {
-            token: token1,
+            session: session1,
             method: 'POST',
             body: { noteId: note.noteId },
         });
@@ -150,21 +150,21 @@ describe('Note API integration', () => {
     });
 
     it('cannot refresh lock if another user has it', async () => {
-        const token1 = await loginTestUser(TEST_USER1);
-        const token2 = await loginTestUser(TEST_USER2);
-        const note = await createNoteForUser(token1, {
+        const session1 = await loginTestUser(TEST_USER1);
+        const session2 = await loginTestUser(TEST_USER2);
+        const note = await createNoteForUser(session1, {
             collaborators: [{
-                right: 'edit',
+                right: NoteRight.Edit,
                 userId: TEST_USER2.id,
             }]
         });
 
         // Acquire lock for user 1
-        await testAcquireLock(token1, note.noteId, 200);
+        await testAcquireLock(session1, note.noteId, 200);
 
         // Attempt to refresh lock for user 2
         const res = await requestJson('/api/notes/edit', {
-            token: token2,
+            session: session2,
             method: 'POST',
             body: { noteId: note.noteId },
         });
@@ -173,17 +173,17 @@ describe('Note API integration', () => {
     });
 
     it('can edit with lock', async () => {
-        const token = await loginTestUser(TEST_USER1);
+        const session = await loginTestUser(TEST_USER1);
         const noteId = randomUUID();
-        const note = await createNoteForUser(token, {
+        const note = await createNoteForUser(session, {
             noteId,
         });
 
         // Acquire lock
-        await testAcquireLock(token, note.noteId, 200);
+        await testAcquireLock(session, note.noteId, 200);
 
         // Edit note
-        await createNoteForUser(token, {
+        await createNoteForUser(session, {
             noteId: note.noteId,
             text: 'Updated text',
             timestamp: note.timestamp
@@ -191,20 +191,20 @@ describe('Note API integration', () => {
     });
 
     it('cannot edit when another user has the lock', async () => {
-        const token1 = await loginTestUser(TEST_USER1);
-        const token2 = await loginTestUser(TEST_USER2);
+        const session1 = await loginTestUser(TEST_USER1);
+        const session2 = await loginTestUser(TEST_USER2);
 
         const noteId = randomUUID();
-        const note = await createNoteForUser(token1, {
+        const note = await createNoteForUser(session1, {
             noteId,
             collaborators: [{
-                right: 'edit',
+                right: NoteRight.Edit,
                 userId: TEST_USER2.id,
             }]
         });
 
-        await testAcquireLock(token1, note.noteId, 200);
-        await createNoteForUser(token2, {
+        await testAcquireLock(session1, note.noteId, 200);
+        await createNoteForUser(session2, {
             noteId: note.noteId,
             text: 'Updated text',
             timestamp: note.timestamp
@@ -212,7 +212,7 @@ describe('Note API integration', () => {
     });
 });
 
-async function createNoteForUser(token: string, noteData?: Partial<NoteFormData>, expectStatus: number = 201) {
+async function createNoteForUser(session: AuthenticatedSession, noteData?: Partial<NoteFormData>, expectStatus: number = 201) {
     const note: NoteFormData = {
         collaborators: [],
         color: null,
@@ -239,7 +239,8 @@ async function createNoteForUser(token: string, noteData?: Partial<NoteFormData>
     const res = await request('/api/notes', {
         method: 'POST',
         headers: {
-            'authorization': `Bearer ${token}`,
+            cookie: session.cookie,
+            'x-csrf-token': session.csrfToken,
         },
         body: form,
     });
@@ -267,9 +268,9 @@ async function createNoteForUser(token: string, noteData?: Partial<NoteFormData>
     return note;
 }
 
-async function testAcquireLock(token: string, noteId: string, expectStatus: number) {
+async function testAcquireLock(session: AuthenticatedSession, noteId: string, expectStatus: number) {
     const res2 = await requestJson('/api/notes/edit', {
-        token: token,
+        session,
         method: 'POST',
         body: { noteId: noteId },
     });

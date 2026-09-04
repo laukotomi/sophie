@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -25,31 +24,6 @@ class _FileDownloadChipState extends State<FileDownloadChip> {
 
   bool get _usesLocalFileSystemDownload =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-
-  ({List<int> bytes, String? contentType}) _decodeDataUrl(String dataUrl) {
-    final match = RegExp(
-      r'^data:([^,]*?),(.*)$',
-      dotAll: true,
-    ).firstMatch(dataUrl);
-    if (match == null) {
-      throw FormatException('Invalid data URL');
-    }
-
-    final metadata = match.group(1) ?? '';
-    final payload = match.group(2) ?? '';
-    final parts = metadata.split(';').where((part) => part.isNotEmpty).toList();
-
-    final isBase64 = parts.contains('base64');
-    final contentType = parts.isNotEmpty && parts.first != 'base64'
-        ? parts.first
-        : 'application/octet-stream';
-
-    final bytes = isBase64
-        ? base64.decode(payload)
-        : utf8.encode(Uri.decodeComponent(payload));
-
-    return (bytes: bytes, contentType: contentType);
-  }
 
   Future<bool> _ensureStoragePermission() async {
     // On Android 11+ (API 30+), WRITE_EXTERNAL_STORAGE is revoked for the
@@ -126,28 +100,20 @@ class _FileDownloadChipState extends State<FileDownloadChip> {
         await const MethodChannel(
           'sophie/media_scanner',
         ).invokeMethod('scanFile', {'path': path});
+      } else if (kIsWeb && getIt.isRegistered(type: BackendNoteFile)) {
+        downloadUrlInBrowser(
+          url: getIt<BackendNoteFile>().downloadUrl(widget.file.id),
+          filename: widget.file.fileName,
+        );
       } else {
-        List<int> bytes;
-        String? contentType;
-
-        if (getIt.isRegistered(type: BackendNoteFile)) {
-          (bytes, contentType) = await getIt<BackendNoteFile>()
-              .downloadFileBytes(widget.file.id);
-        } else {
-          final dataUrl = widget.file.path;
-          if (dataUrl == null || !dataUrl.startsWith('data:')) {
-            throw StateError('Offline web downloads require a data URL');
-          }
-
-          final decoded = _decodeDataUrl(dataUrl);
-          bytes = decoded.bytes;
-          contentType = decoded.contentType;
+        final dataUrl = widget.file.path;
+        if (dataUrl == null || !dataUrl.startsWith('data:')) {
+          throw StateError('Offline web downloads require a data URL');
         }
 
-        saveBytesToBrowserDownload(
-          bytes: bytes,
+        downloadUrlInBrowser(
+          url: dataUrl,
           filename: widget.file.fileName,
-          mimeType: contentType,
         );
       }
 

@@ -1,4 +1,4 @@
-import 'package:http/http.dart' as http;
+import 'package:dio/dio.dart';
 import 'package:sophie/events/task_saved_event.dart';
 import 'package:sophie/services/backend.dart';
 import 'dart:convert';
@@ -12,29 +12,27 @@ class TaskAlreadyDoneException implements Exception {
 class BackendTask {
   final Duration timeout;
   final String baseUrl;
-  final Map<String, String> Function(bool json) getHeaders;
   final Future<void> Function(int statusCode) checkUnauthorized;
+  final Dio dio;
 
   BackendTask({
     required this.baseUrl,
-    required this.getHeaders,
     required this.checkUnauthorized,
     required this.timeout,
+    required this.dio,
   });
 
   Future<void> setTaskDone(String taskId, DateTime? doneAt) async {
-    final response = await http
-        .patch(
-          Uri.parse('$baseUrl/api/tasks'),
-          headers: getHeaders(true),
-          body: jsonEncode({
+    final response = await dio.patch(
+          '$baseUrl/api/tasks',
+          data: jsonEncode({
             'taskId': taskId,
             'doneAt': doneAt?.toUtc().toIso8601String(),
           }),
-        )
-        .timeout(timeout);
+          options: Options(contentType: Headers.jsonContentType),
+        );
 
-    await checkUnauthorized(response.statusCode);
+    await checkUnauthorized(response.statusCode!);
     if (response.statusCode == 404) {
       throw const NotFoundException();
     }
@@ -47,19 +45,16 @@ class BackendTask {
   }
 
   Future<bool> isTaskDone(String taskId) async {
-    final response = await http
-        .get(
-          Uri.parse('$baseUrl/api/tasks/$taskId/status'),
-          headers: getHeaders(false),
-        )
-        .timeout(timeout);
+    final response = await dio.get(
+      '$baseUrl/api/tasks/$taskId/status',
+    );
 
-    await checkUnauthorized(response.statusCode);
+    await checkUnauthorized(response.statusCode!);
     if (response.statusCode != 200) {
       throw Exception('Failed to get task status: ${response.statusCode}');
     }
 
-    final json = jsonDecode(response.body) as Map<String, dynamic>;
+    final json = jsonDecode(response.data as String) as Map<String, dynamic>;
     final done = json['done'];
     if (done is! bool) {
       throw const FormatException('Invalid task status response');
@@ -69,30 +64,26 @@ class BackendTask {
   }
 
   Future<void> deleteTask(String taskId) async {
-    final response = await http
-        .delete(
-          Uri.parse('$baseUrl/api/tasks'),
-          headers: getHeaders(true),
-          body: jsonEncode({'taskId': taskId}),
-        )
-        .timeout(timeout);
+    final response = await dio.delete(
+      '$baseUrl/api/tasks',
+      data: jsonEncode({'taskId': taskId}),
+      options: Options(contentType: Headers.jsonContentType),
+    );
 
-    await checkUnauthorized(response.statusCode);
+    await checkUnauthorized(response.statusCode!);
     if (response.statusCode != 204) {
       throw Exception('Failed to delete task: ${response.statusCode}');
     }
   }
 
   Future<void> deleteTaskGroup(String taskId) async {
-    final response = await http
-        .delete(
-          Uri.parse('$baseUrl/api/tasks/group'),
-          headers: getHeaders(true),
-          body: jsonEncode({'taskId': taskId}),
-        )
-        .timeout(timeout);
+    final response = await dio.delete(
+      '$baseUrl/api/tasks/group',
+      data: jsonEncode({'taskId': taskId}),
+      options: Options(contentType: Headers.jsonContentType),
+    );
 
-    await checkUnauthorized(response.statusCode);
+    await checkUnauthorized(response.statusCode!);
     if (response.statusCode != 204) {
       throw Exception('Failed to delete task group: ${response.statusCode}');
     }
@@ -130,15 +121,12 @@ class BackendTask {
       'timestamp': event.createdAt.toUtc().toIso8601String(),
     });
 
-    final uri = Uri.parse('$baseUrl/api/tasks');
-    final headers = getHeaders(true);
     final response =
         await (event.isNew
-                ? http.post(uri, headers: headers, body: body)
-                : http.put(uri, headers: headers, body: body))
-            .timeout(timeout);
+          ? dio.post('$baseUrl/api/tasks', data: body, options: Options(contentType: Headers.jsonContentType))
+          : dio.put('$baseUrl/api/tasks', data: body, options: Options(contentType: Headers.jsonContentType)));
 
-    await checkUnauthorized(response.statusCode);
+    await checkUnauthorized(response.statusCode!);
     final expectedStatus = event.isNew ? 201 : 204;
     if (response.statusCode != expectedStatus) {
       throw Exception('Failed to save task: ${response.statusCode}');

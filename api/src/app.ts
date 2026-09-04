@@ -17,8 +17,9 @@ export function createApp() {
     const hasWebBuild = existsSync(webIndexPath);
 
     app.use(cors({
-        origin: process.env.CORS_ORIGIN ?? '*',
-        allowHeaders: ['Content-Type', 'Authorization'],
+        origin: process.env.CORS_ORIGIN ?? process.env.ORIGIN,
+        credentials: true,
+        allowHeaders: ['Content-Type', 'X-CSRF-Token'],
         allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     }));
 

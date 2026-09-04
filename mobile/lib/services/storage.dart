@@ -12,7 +12,8 @@ import 'package:sophie/services/note_events.dart';
 import 'package:sophie/services/task_events.dart';
 
 class Storage {
-  static const String _authTokenKey = 'auth_token';
+  static const String _csrfTokenKey = 'csrf_token';
+  static const String _offlineModeKey = 'offline_mode';
   static const String _serverUrlKey = 'server_url';
   static const String _dashboardCacheKey = 'cached_dashboard';
   static const String _taskAlertsMapKey = 'task_alerts_map';
@@ -27,7 +28,8 @@ class Storage {
   static late EventStorage<NoteEvent> noteEvents;
   static late EventStorage<TaskEvent> taskEvents;
 
-  static String? get authToken => _prefs.getString(_authTokenKey);
+  static String? get csrfToken => _prefs.getString(_csrfTokenKey);
+  static bool get offlineMode => _prefs.getBool(_offlineModeKey) ?? false;
   static String? get serverUrl => _prefs.getString(_serverUrlKey);
 
   static Future<void> init() async {
@@ -51,7 +53,8 @@ class Storage {
   }
 
   static Future<void> clear() async {
-    await _prefs.remove(_authTokenKey);
+    await _prefs.remove(_csrfTokenKey);
+    await _prefs.remove(_offlineModeKey);
     await _prefs.remove(_dashboardCacheKey);
     await _prefs.remove(_taskAlertsMapKey);
     await _prefs.remove(_mutedUntilKey);
@@ -72,8 +75,12 @@ class Storage {
     }
   }
 
-  static Future<void> setAuthToken(String token) async {
-    await _prefs.setString(_authTokenKey, token);
+  static Future<void> setCsrfToken(String token) async {
+    await _prefs.setString(_csrfTokenKey, token);
+  }
+
+  static Future<void> setOfflineMode(bool value) async {
+    await _prefs.setBool(_offlineModeKey, value);
   }
 
   static Future<void> setServerUrl(String url) async {

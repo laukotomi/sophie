@@ -10,6 +10,11 @@ type AccessLevel = 'any' | 'edit';
 
 type FileRecord = { id: string; noteId: string; fileName: string; fileType: string };
 
+function contentDisposition(fileName: string): string {
+    const fallbackName = fileName.replace(/[^\x20-\x7E]|["\\\r\n]/g, '_');
+    return `attachment; filename="${fallbackName}"; filename*=UTF-8''${encodeURIComponent(fileName)}`;
+}
+
 async function resolveFileAccess(
     fileId: string,
     userId: string,
@@ -84,7 +89,7 @@ files.get('/', async (c) => {
     return new Response(webStream, {
         headers: {
             'Content-Type': record.fileType,
-            'Content-Disposition': `attachment; filename="${encodeURIComponent(record.fileName)}"`,
+            'Content-Disposition': contentDisposition(record.fileName),
         },
     });
 });

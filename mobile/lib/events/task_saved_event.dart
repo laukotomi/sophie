@@ -40,7 +40,7 @@ class TaskSavedEvent extends TaskEvent {
   }) {
     this.isNew = isNew ?? taskId == null;
     this.taskId = taskId ?? _uuid.v4();
-    this.recurringGroupId = rrule != null
+    this.recurringGroupId = rrule != null || manualRepeat
         ? recurringGroupId ?? this.taskId
         : null;
   }

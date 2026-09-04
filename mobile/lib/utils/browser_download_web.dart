@@ -2,13 +2,7 @@
 
 import 'dart:html' as html;
 
-void saveBytesToBrowserDownload({
-  required List<int> bytes,
-  required String filename,
-  String? mimeType,
-}) {
-  final blob = html.Blob([bytes], mimeType ?? 'application/octet-stream');
-  final url = html.Url.createObjectUrlFromBlob(blob);
+void downloadUrlInBrowser({required String url, required String filename}) {
   final anchor = html.AnchorElement(href: url)
     ..download = filename
     ..style.display = 'none';
@@ -16,5 +10,4 @@ void saveBytesToBrowserDownload({
   html.document.body?.append(anchor);
   anchor.click();
   anchor.remove();
-  html.Url.revokeObjectUrl(url);
 }

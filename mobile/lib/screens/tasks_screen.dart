@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:intl/intl.dart';
@@ -57,8 +58,10 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     _taskEventSub = TaskEventBus.instance.listen(_handleTaskEvent);
-    NotificationEventBus.instance.register(_syncTaskChanges);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _syncTaskChanges());
+    if (!kIsWeb) {
+      NotificationEventBus.instance.register(_syncTaskChanges);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _syncTaskChanges());
+    }
     _appEventSub = AppEventBus.instance.listen(_handleAppEvents);
     WidgetsBinding.instance.addObserver(this);
   }
@@ -67,7 +70,9 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver {
   void dispose() {
     _taskEventSub.cancel();
     _appEventSub.cancel();
-    NotificationEventBus.instance.unregister();
+    if (!kIsWeb) {
+      NotificationEventBus.instance.unregister();
+    }
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

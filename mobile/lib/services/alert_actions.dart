@@ -130,11 +130,12 @@ class AlertActions {
       (t) => t.id == taskId,
     );
     if (task.collaborators.isNotEmpty &&
-        Storage.authToken != null &&
-        Storage.authToken!.isNotEmpty) {
-      final backendClient = BackendClient(
+        Storage.csrfToken != null &&
+        Storage.serverUrl != null &&
+        !Storage.offlineMode) {
+      final backendClient = await BackendClient.create(
         baseUrl: Storage.serverUrl!,
-        token: Storage.authToken!,
+        csrfToken: Storage.csrfToken,
         timeout: const Duration(seconds: 4),
       );
       try {
