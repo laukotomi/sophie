@@ -153,7 +153,6 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver {
       }
     } catch (e) {
       await _handleSyncError(e);
-      rethrow;
     }
   }
 

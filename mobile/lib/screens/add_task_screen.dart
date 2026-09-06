@@ -127,14 +127,6 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
 
     if (_dueAt != null) {
       final diff = _dueAt!.difference(picked);
-      if (diff.isNegative) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Alert must be before the due date.')),
-          );
-        }
-        return;
-      }
       setState(() => _alerts.add(Alert.relative(diff, AlertType.alarm)));
     } else {
       setState(() => _alerts.add(Alert.absolute(picked, AlertType.alarm)));
@@ -300,11 +292,21 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
       final d = alert.timeBefore!;
       final hours = d.inHours;
       final minutes = d.inMinutes.remainder(60);
-      if (hours > 0 && minutes > 0) return '$hours h $minutes min before';
-      if (hours > 0) return '$hours h before';
-      return '$minutes min before';
+
+      if (hours < 0 || minutes < 0) {
+        return _formatAlertString(-hours, -minutes, 'after');
+      }
+
+      return _formatAlertString(hours, minutes, 'before');
     }
+
     return _formatDateTime(alert.alertAt!);
+  }
+
+  String _formatAlertString(int hours, int minutes, String type) {
+    if (hours > 0 && minutes > 0) return '$hours h $minutes min $type';
+    if (hours > 0) return '$hours h $type';
+    return '$minutes min $type';
   }
 
   String _alertTypeLabel(AlertType type) => switch (type) {

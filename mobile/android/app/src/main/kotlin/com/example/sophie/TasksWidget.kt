@@ -41,6 +41,7 @@ private val BackgroundColor = ColorProvider(Color(0xFF1E1E2E))
 private val TextPrimary = ColorProvider(Color(0xFFCDD6F4))
 private val TextMuted = ColorProvider(Color(0xFF6C7086))
 private val AccentColor = ColorProvider(Color(0xFF89B4FA))
+private val OverdueColor = ColorProvider(Color(0xFFF38BA8))
 
 data class TaskItem(val id: String, val text: String, val dueAt: LocalDateTime?, val color: String?)
 
@@ -127,9 +128,13 @@ class TasksWidget : GlanceAppWidget() {
                                         .padding(start = 8.dp)
                                         .defaultWeight(),
                                 ) {
+                                    val isOverdue = task.dueAt?.isBefore(LocalDateTime.now()) == true
                                     Text(
                                         text = task.text,
-                                        style = TextStyle(color = TextPrimary, fontSize = 13.sp),
+                                        style = TextStyle(
+                                            color = if (isOverdue) OverdueColor else TextPrimary,
+                                            fontSize = 13.sp,
+                                        ),
                                         maxLines = 2,
                                     )
                                     val due = formatDue(task.dueAt)

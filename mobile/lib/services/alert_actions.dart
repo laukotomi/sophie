@@ -72,7 +72,9 @@ class AlertActions {
 
     final taskAlerts = Storage.getTaskAlerts(taskId);
 
-    for (final alert in taskAlerts.where((alert) => alert.active)) {
+    for (final alert in taskAlerts.where(
+      (alert) => alert.active && alert.id != alarmId,
+    )) {
       await AlertNotifications.cancelAlarm(alert);
     }
 
