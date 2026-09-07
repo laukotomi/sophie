@@ -1,7 +1,7 @@
 import 'dart:async' show unawaited;
 import 'dart:convert';
 import 'dart:io';
-import 'package:flutter/foundation.dart';
+import 'package:awesome_notifications/awesome_notifications.dart';
 import 'package:flutter/material.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:intl/intl.dart';
@@ -11,6 +11,7 @@ import 'package:sophie/events/app_offline_mode_changed_event.dart';
 import 'package:sophie/events/app_sync_event.dart';
 import 'package:sophie/events/task_sync_event.dart';
 import 'package:sophie/models/task.dart';
+import 'package:sophie/services/alert_actions.dart';
 import 'package:sophie/services/alert_notifications.dart';
 import 'package:sophie/services/app_events.dart';
 import 'package:sophie/screens/add_task_screen.dart';
@@ -18,8 +19,6 @@ import 'package:sophie/screens/alert_manager_screen.dart';
 import 'package:sophie/screens/event_manager_screen.dart';
 import 'package:sophie/services/backend.dart';
 import 'package:sophie/services/base_event.dart';
-import 'package:sophie/services/notification_events.dart';
-import 'package:sophie/services/single_flight.dart';
 import 'package:sophie/services/storage.dart';
 import 'package:sophie/services/task_events.dart';
 import 'package:sophie/utils/list_utils.dart';
@@ -43,7 +42,7 @@ class TasksScreen extends StatefulWidget {
   State<TasksScreen> createState() => _TasksScreenState();
 }
 
-class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver {
+class _TasksScreenState extends State<TasksScreen> {
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   late final EventSubscription<TaskEvent> _taskEventSub;
   late final AppEventSubscription _appEventSub;
@@ -52,41 +51,32 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver {
   DateTime? _selectedDay;
   int _pendingSyncs = 0;
   int _syncSuccessVersion = 0;
-  final _taskEventDrain = SingleFlight();
 
   @override
   void initState() {
     super.initState();
     _taskEventSub = TaskEventBus.instance.listen(_handleTaskEvent);
-    if (!kIsWeb) {
-      NotificationEventBus.instance.register(_syncTaskChanges);
-      WidgetsBinding.instance.addPostFrameCallback((_) => _syncTaskChanges());
-    }
     _appEventSub = AppEventBus.instance.listen(_handleAppEvents);
-    WidgetsBinding.instance.addObserver(this);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final startAction = await AwesomeNotifications()
+          .getInitialNotificationAction(removeFromActionEvents: true);
+      if (startAction != null) {
+        await AlertActions.onNotificationAction(startAction);
+      }
+    });
   }
 
   @override
   void dispose() {
     _taskEventSub.cancel();
     _appEventSub.cancel();
-    if (!kIsWeb) {
-      NotificationEventBus.instance.unregister();
-    }
-    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      _syncTaskChanges();
-    }
   }
 
   Future<void> _handleAppEvents(AppEvent event) async {
     if (event is TaskSyncEvent) {
-      await _syncTaskChanges();
+      await _syncTaskEvents();
     } else if (event is AppCheckForChangesEvent) {
       if (event.type == CheckForChangesType.start) {
         _safeSetState(() => _pendingSyncs++);
@@ -131,18 +121,13 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver {
 
   void _markSyncSuccess() => _safeSetState(() => _syncSuccessVersion++);
 
-  Future<void> _syncTaskChanges() {
-    return _taskEventDrain.run(_drainTaskEvents);
-  }
-
-  Future<void> _drainTaskEvents() async {
+  Future<void> _syncTaskEvents() async {
     try {
       final events = Storage.taskEvents.getOfflineEvents();
       if (events.isEmpty) return;
 
       for (final event in events) {
         try {
-          await event.apply(context, widget.tasks, _safeSetState);
           await event.sync(widget.tasks, _safeSetState);
           await Storage.taskEvents.removeEvent(event.eventId);
         } on UnauthorizedException {
@@ -169,6 +154,8 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _handleTaskEvent(TaskEvent event) async {
+    debugPrint('Handling task event: ${event.type}');
+
     if (await event.apply(context, widget.tasks, _safeSetState)) {
       await AppEventBus.instance.emit(AppDataChangeEvent());
     }

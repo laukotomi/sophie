@@ -15,12 +15,7 @@ class Alerts {
   static Future? _initFuture;
 
   static Future<void> init() async {
-    return _initFuture ??= _initialize();
-  }
-
-  static Future<void> _initialize() async {
-    await _initAwesomeNotifications();
-    await Alarm.init();
+    return _initFuture ??= _initAwesomeNotifications();
   }
 
   static Future<(bool notificationGranted, bool alarmGranted)>

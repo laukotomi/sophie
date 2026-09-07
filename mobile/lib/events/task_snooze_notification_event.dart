@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:sophie/events/task_already_done_event.dart';
 import 'package:sophie/main.dart';
 import 'package:sophie/models/task.dart';
 import 'package:sophie/screens/snooze_picker_screen.dart';
+import 'package:sophie/services/alerts.dart';
+import 'package:sophie/services/backend_task.dart';
 import 'package:sophie/services/storage.dart';
 import 'package:sophie/services/task_events.dart';
 
@@ -43,6 +46,16 @@ class TaskSnoozeNotificationEvent extends TaskEvent {
     List<Task> tasks,
     Function setState,
   ) async {
+    final task = tasks.firstWhere((t) => t.id == taskId);
+    if (task.collaborators.isNotEmpty && !Storage.offlineMode) {
+      final isDoneAlready = await getIt<BackendTask>().isTaskDone(taskId);
+      if (isDoneAlready) {
+        await TaskEventBus.instance.emit(TaskAlreadyDoneEvent(taskId: taskId));
+        return;
+      }
+    }
+
+    await Alerts.cancelByAlarmId(alarmId);
     final result = await navigatorKey.currentState?.push<bool>(
       MaterialPageRoute(
         builder: (_) =>

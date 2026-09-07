@@ -42,4 +42,18 @@ class TimeUtils {
 
     return DateTime(date.year, date.month, date.day, time.hour, time.minute);
   }
+
+  static String formatTimeUntil(DateTime dateTime) {
+    final duration = dateTime.difference(DateTime.now());
+    if (duration.inDays >= 1) {
+      final days = duration.inDays;
+      return '$days ${days == 1 ? 'day' : 'days'}';
+    }
+    if (duration.inHours >= 1) {
+      final hours = duration.inHours;
+      return '$hours ${hours == 1 ? 'hour' : 'hours'}';
+    }
+    final minutes = duration.inMinutes.clamp(1, 59);
+    return '$minutes ${minutes == 1 ? 'minute' : 'minutes'}';
+  }
 }

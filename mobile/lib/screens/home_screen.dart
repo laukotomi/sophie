@@ -61,8 +61,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           setState(() => _selectedIndex = AppScreen.tasks.index);
         }
       });
-      // Cold-start case: app launched from widget.
       WidgetsBinding.instance.addPostFrameCallback((_) async {
+        // Cold-start case: app launched from widget.
         final route = await _navChannel.invokeMethod<String>('getInitialRoute');
         if (route == 'tasks' && mounted) {
           setState(() => _selectedIndex = AppScreen.tasks.index);

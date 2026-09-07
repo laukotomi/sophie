@@ -10,6 +10,7 @@ import 'package:sophie/models/task.dart';
 import 'package:sophie/services/alert_notifications.dart';
 import 'package:sophie/services/app_events.dart';
 import 'package:sophie/services/backend_task.dart';
+import 'package:sophie/services/storage.dart';
 import 'package:sophie/services/task_events.dart';
 import 'package:sophie/utils/task_utils.dart';
 import 'package:sophie/utils/time_utils.dart';
@@ -56,8 +57,16 @@ class TaskSetDoneEvent extends TaskEvent {
     List<Task> tasks,
     Function setState,
   ) async {
-    await AppEventBus.instance.emit(AppNavigateToScreenEvent(AppScreen.tasks));
     final task = tasks.firstWhere((t) => t.id == taskId);
+    if (task.collaborators.isNotEmpty && !Storage.offlineMode) {
+      final isDoneAlready = await getIt<BackendTask>().isTaskDone(taskId);
+      if (isDoneAlready) {
+        await TaskEventBus.instance.emit(TaskAlreadyDoneEvent(taskId: taskId));
+        return;
+      }
+    }
+
+    await AppEventBus.instance.emit(AppNavigateToScreenEvent(AppScreen.tasks));
 
     if (!kIsWeb) {
       if (doneAt != null) {
@@ -109,6 +118,14 @@ class TaskSetDoneEvent extends TaskEvent {
 
         if (!context.mounted) return;
         await nextTaskEvent!.apply(context, tasks, setState);
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Next occurrence scheduled in ${TimeUtils.formatTimeUntil(nextDueAt)}.',
+            ),
+          ),
+        );
       }
     }
   }
@@ -128,11 +145,11 @@ class TaskSetDoneEvent extends TaskEvent {
     final rrule = RecurrenceRule.fromString(task.rrule!);
 
     final startFakeUtc = DateTime.utc(
-      doneAt!.year,
-      doneAt!.month,
-      doneAt!.day,
-      doneAt!.hour,
-      doneAt!.minute,
+      task.dueAt!.year,
+      task.dueAt!.month,
+      task.dueAt!.day,
+      task.dueAt!.hour,
+      task.dueAt!.minute,
     );
 
     final nextDueAtUtc = rrule

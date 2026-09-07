@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:sophie/events/app_sync_event.dart';
 import 'package:sophie/models/task.dart';
+import 'package:sophie/services/alert_notifications.dart';
 import 'package:sophie/services/app_events.dart';
 import 'package:sophie/services/task_events.dart';
 
@@ -27,6 +28,7 @@ class TaskAlreadyDoneEvent extends TaskEvent {
     List<Task> tasks,
     Function setState,
   ) async {
+    await AlertNotifications.cancelForTask(taskId);
     await AppEventBus.instance.emit(AppSyncEvent());
 
     if (context.mounted) {
