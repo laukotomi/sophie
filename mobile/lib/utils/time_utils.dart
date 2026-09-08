@@ -44,15 +44,33 @@ class TimeUtils {
   }
 
   static String formatTimeUntil(DateTime dateTime) {
-    final duration = dateTime.difference(DateTime.now());
+    final now = DateTime.now();
+    // dateTime always has 0 seconds/milliseconds, so match that on now
+    final nowTrimmed = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      now.hour,
+      now.minute,
+    );
+    final duration = dateTime.difference(nowTrimmed);
+
     if (duration.inDays >= 1) {
       final days = duration.inDays;
-      return '$days ${days == 1 ? 'day' : 'days'}';
+      final hours = duration.inHours.remainder(24);
+      final daysPart = '$days ${days == 1 ? 'day' : 'days'}';
+      if (hours == 0) return daysPart;
+      return '$daysPart $hours ${hours == 1 ? 'hour' : 'hours'}';
     }
+
     if (duration.inHours >= 1) {
       final hours = duration.inHours;
-      return '$hours ${hours == 1 ? 'hour' : 'hours'}';
+      final minutes = duration.inMinutes.remainder(60);
+      final hoursPart = '$hours ${hours == 1 ? 'hour' : 'hours'}';
+      if (minutes == 0) return hoursPart;
+      return '$hoursPart $minutes ${minutes == 1 ? 'minute' : 'minutes'}';
     }
+
     final minutes = duration.inMinutes.clamp(1, 59);
     return '$minutes ${minutes == 1 ? 'minute' : 'minutes'}';
   }

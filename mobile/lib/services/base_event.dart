@@ -82,16 +82,8 @@ abstract class BaseEventBus<T extends BaseEvent> {
 class EventSubscription<T extends BaseEvent> {
   final List<Future<void> Function(T)> _handlers;
   final Future<void> Function(T) _handler;
-  StreamSubscription? _streamSubscription;
 
   EventSubscription(this._handlers, this._handler);
 
-  void addStreamSubscription(StreamSubscription subscription) {
-    _streamSubscription = subscription;
-  }
-
-  void cancel() {
-    _handlers.remove(_handler);
-    _streamSubscription?.cancel();
-  }
+  void cancel() => _handlers.remove(_handler);
 }

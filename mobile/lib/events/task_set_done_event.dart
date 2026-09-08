@@ -58,14 +58,6 @@ class TaskSetDoneEvent extends TaskEvent {
     Function setState,
   ) async {
     final task = tasks.firstWhere((t) => t.id == taskId);
-    if (task.collaborators.isNotEmpty && !Storage.offlineMode) {
-      final isDoneAlready = await getIt<BackendTask>().isTaskDone(taskId);
-      if (isDoneAlready) {
-        await TaskEventBus.instance.emit(TaskAlreadyDoneEvent(taskId: taskId));
-        return;
-      }
-    }
-
     await AppEventBus.instance.emit(AppNavigateToScreenEvent(AppScreen.tasks));
 
     if (!kIsWeb) {
@@ -78,6 +70,16 @@ class TaskSetDoneEvent extends TaskEvent {
 
     DateTime? nextDueAt;
     if (doneAt != null) {
+      if (task.collaborators.isNotEmpty && !Storage.offlineMode) {
+        final isDoneAlready = await getIt<BackendTask>().isTaskDone(taskId);
+        if (isDoneAlready) {
+          await TaskEventBus.instance.emit(
+            TaskAlreadyDoneEvent(taskId: taskId),
+          );
+          return;
+        }
+      }
+
       if (task.manualRepeat) {
         if (!context.mounted) return;
         nextDueAt = await TimeUtils.pickDateAndTime(

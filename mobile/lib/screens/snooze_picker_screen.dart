@@ -53,7 +53,17 @@ class SnoozePickerScreen extends StatelessWidget {
   Future<void> _setNewAlarm(BuildContext context, DateTime fireAt) async {
     if (!kIsWeb) {
       await AlertNotifications.rescheduleAlarm(alarmId, taskId, fireAt);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Alert rescheduled in ${TimeUtils.formatTimeUntil(fireAt)}.',
+            ),
+          ),
+        );
+      }
     }
+
     if (context.mounted) Navigator.of(context).pop(true);
   }
 

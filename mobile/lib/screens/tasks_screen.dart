@@ -19,6 +19,7 @@ import 'package:sophie/screens/alert_manager_screen.dart';
 import 'package:sophie/screens/event_manager_screen.dart';
 import 'package:sophie/services/backend.dart';
 import 'package:sophie/services/base_event.dart';
+import 'package:sophie/services/notification_events.dart';
 import 'package:sophie/services/storage.dart';
 import 'package:sophie/services/task_events.dart';
 import 'package:sophie/utils/list_utils.dart';
@@ -57,6 +58,7 @@ class _TasksScreenState extends State<TasksScreen> {
     super.initState();
     _taskEventSub = TaskEventBus.instance.listen(_handleTaskEvent);
     _appEventSub = AppEventBus.instance.listen(_handleAppEvents);
+    NotificationEventBus.instance.listen(_handleTaskEvent);
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final startAction = await AwesomeNotifications()
@@ -71,6 +73,7 @@ class _TasksScreenState extends State<TasksScreen> {
   void dispose() {
     _taskEventSub.cancel();
     _appEventSub.cancel();
+    NotificationEventBus.instance.dispose();
     super.dispose();
   }
 

@@ -1,10 +1,13 @@
+import 'package:alarm/alarm.dart';
 import 'package:awesome_notifications/awesome_notifications.dart';
+import 'package:flutter/material.dart';
 import 'package:sophie/events/task_notification_dismiss_event.dart';
 import 'package:sophie/events/task_notification_displayed_event.dart';
 import 'package:sophie/events/task_set_done_event.dart';
 import 'package:sophie/events/task_snooze_notification_event.dart';
 import 'package:sophie/services/alerts.dart';
-import 'package:sophie/services/task_events.dart';
+import 'package:sophie/services/notification_events.dart';
+import 'package:sophie/services/storage.dart';
 
 @pragma('vm:entry-point')
 class AlertActions {
@@ -14,7 +17,7 @@ class AlertActions {
 
   @pragma('vm:entry-point')
   static Future<void> onNotificationAction(ReceivedAction action) async {
-    if (DateTime.now().difference(action.actionDate!).inSeconds > 5) {
+    if (DateTime.now().difference(action.actionDate!).inSeconds > 10) {
       return;
     }
 
@@ -24,19 +27,27 @@ class AlertActions {
 
     switch (action.buttonKeyPressed) {
       case _dismissActionKey:
-        await TaskEventBus.instance.emit(
-          TaskNotificationDismissEvent(taskId: taskId, alarmId: alarmId),
+        final dismissEvent = TaskNotificationDismissEvent(
+          taskId: taskId,
+          alarmId: alarmId,
         );
+        if (!await NotificationEventBus.instance.emit(dismissEvent)) {
+          // If the app is not running it is safe to use these services
+          await Alerts.init();
+          await Storage.init();
+          await dismissEvent.apply(const _DetachedBuildContext(), [], (_) {});
+        }
+
         break;
 
       case _doneActionKey:
-        await TaskEventBus.instance.emit(
+        await NotificationEventBus.instance.emit(
           TaskSetDoneEvent(doneAt: DateTime.now(), taskId: taskId),
         );
         break;
 
       case _snoozeActionKey:
-        await TaskEventBus.instance.emit(
+        await NotificationEventBus.instance.emit(
           TaskSnoozeNotificationEvent(
             taskId: taskId,
             alarmId: alarmId,
@@ -55,9 +66,16 @@ class AlertActions {
     final taskId = notification.payload?['taskId'];
     if (alarmId == null || taskId == null) return;
 
-    await TaskEventBus.instance.emit(
-      TaskNotificationDisplayedEvent(taskId: taskId, alarmId: alarmId),
+    final event = TaskNotificationDisplayedEvent(
+      taskId: taskId,
+      alarmId: alarmId,
     );
+    if (!await NotificationEventBus.instance.emit(event)) {
+      // If the app is not running it is safe to use these services
+      await Alerts.init();
+      await Storage.init();
+      await event.apply(const _DetachedBuildContext(), [], (_) {});
+    }
   }
 
   @pragma('vm:entry-point')
@@ -103,4 +121,17 @@ class AlertActions {
       ),
     ];
   }
+}
+
+/// Stand-in BuildContext for applying events when there is no widget tree
+/// (e.g. background isolate). Reports unmounted so mounted-checks bail out.
+class _DetachedBuildContext implements BuildContext {
+  const _DetachedBuildContext();
+
+  @override
+  bool get mounted => false;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnsupportedError('No BuildContext available in this isolate');
 }
