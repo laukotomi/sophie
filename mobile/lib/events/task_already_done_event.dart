@@ -29,12 +29,14 @@ class TaskAlreadyDoneEvent extends TaskEvent {
     Function setState,
   ) async {
     await AlertNotifications.cancelForTask(taskId);
-    await AppEventBus.instance.emit(AppSyncEvent());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await AppEventBus.instance.emit(AppSyncEvent());
 
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Task is already marked as done.')),
-      );
-    }
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Task is already marked as done.')),
+        );
+      }
+    });
   }
 }
