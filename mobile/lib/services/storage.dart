@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:collection/collection.dart';
 
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sophie/models/alert.dart';
 import 'package:sophie/models/dashboard_data.dart';
@@ -23,6 +24,9 @@ class Storage {
   static const String _settingsKey = 'settings';
   static const String _noteBackupKey = 'note_backups';
   static const String _alertTemplateKey = 'alert_template';
+  static const String _fullScreenIntentDialogDismissedKey =
+      'full_screen_intent_dialog_dismissed';
+  static const String _lastKnownBuildNumberKey = 'last_known_build_number';
 
   static late SharedPreferences _prefs;
   static late EventStorage<NoteEvent> noteEvents;
@@ -32,8 +36,19 @@ class Storage {
   static bool get offlineMode => _prefs.getBool(_offlineModeKey) ?? false;
   static String? get serverUrl => _prefs.getString(_serverUrlKey);
 
+  // Device-level choice, not tied to the logged-in account, so it is not
+  // cleared on logout.
+  static bool get fullScreenIntentDialogDismissed =>
+      _prefs.getBool(_fullScreenIntentDialogDismissedKey) ?? false;
+
+  static Future<void> setFullScreenIntentDialogDismissed(bool value) async {
+    await _prefs.setBool(_fullScreenIntentDialogDismissedKey, value);
+  }
+
   static Future<void> init() async {
     _prefs = await SharedPreferences.getInstance();
+
+    await _resetSettingsOnAppUpgrade();
 
     noteEvents = EventStorage<NoteEvent>(
       _prefs,
@@ -46,6 +61,19 @@ class Storage {
       _offlineTaskEventsKey,
       (map) => TaskEvent.fromJson(map),
     );
+  }
+
+  // Some settings (e.g. system permissions revoked by the OEM on update)
+  // should be re-checked whenever the installed build actually changed.
+  static Future<void> _resetSettingsOnAppUpgrade() async {
+    final buildNumber = (await PackageInfo.fromPlatform()).buildNumber;
+    final lastKnownBuildNumber = _prefs.getString(_lastKnownBuildNumberKey);
+
+    if (lastKnownBuildNumber != null && lastKnownBuildNumber != buildNumber) {
+      await _prefs.remove(_fullScreenIntentDialogDismissedKey);
+    }
+
+    await _prefs.setString(_lastKnownBuildNumberKey, buildNumber);
   }
 
   static Future<void> saveDashboardData(DashboardData data) async {
@@ -63,6 +91,7 @@ class Storage {
     await _prefs.remove(_settingsKey);
     await _prefs.remove(_noteBackupKey);
     await _prefs.remove(_alertTemplateKey);
+    await _prefs.remove(_fullScreenIntentDialogDismissedKey);
   }
 
   static DashboardData? getDashboardData() {

@@ -38,6 +38,7 @@ dependencies:
   rrule: ^0.2.18
   flutter_system_ringtones: ^1.1.2
   lottie: ^3.5.1
+  package_info_plus: ^9.0.1
 
 dev_dependencies:
   flutter_test:

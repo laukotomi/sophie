@@ -12,6 +12,7 @@ import 'package:sophie/services/storage.dart';
 import 'package:sophie/services/task_events.dart';
 import 'package:sophie/services/user_service.dart';
 import 'package:sophie/dialogs/discard_dialog.dart';
+import 'package:sophie/dialogs/full_screen_intent_dialog.dart';
 import 'package:sophie/dialogs/task_settings_dialog.dart';
 import 'package:sophie/utils/task_utils.dart';
 import 'package:sophie/utils/time_utils.dart';
@@ -186,6 +187,10 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
       );
 
       await TaskEventBus.instance.emit(event);
+
+      if (_alerts.any((a) => a.type == AlertType.alarm) && mounted) {
+        await showFullScreenIntentDialogIfNeeded(context);
+      }
 
       if (mounted) Navigator.of(context).pop();
     } catch (e) {

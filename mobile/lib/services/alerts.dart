@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:alarm/alarm.dart';
 import 'package:awesome_notifications/awesome_notifications.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:sophie/models/alert.dart';
 import 'package:sophie/models/scheduled_notification.dart';
@@ -12,6 +12,11 @@ import 'package:sophie/services/alert_actions.dart';
 class Alerts {
   static const _silentNotificationKey = 'task_silent_notifications';
   static const _gentleNotificationKey = 'task_gentle_notifications';
+  // permission_handler has no API for this; Android 14+ requires opening a
+  // dedicated settings screen instead of a normal runtime permission dialog.
+  static const _fullScreenIntentChannel = MethodChannel(
+    'sophie/full_screen_intent',
+  );
   static Future? _initFuture;
 
   static Future<void> init() async {
@@ -32,6 +37,26 @@ class Alerts {
 
     return (notificationStatus.isGranted, false);
   }
+
+  /// Whether Android's `USE_FULL_SCREEN_INTENT` permission is currently
+  /// granted. Always true below Android 14 or on other platforms, since the
+  /// permission is auto-granted there.
+  static Future<bool> hasFullScreenIntentPermission() async {
+    if (!Platform.isAndroid) return true;
+    return await _fullScreenIntentChannel.invokeMethod<bool>(
+          'canUseFullScreenIntent',
+        ) ??
+        true;
+  }
+
+  /// Opens the Android 14+ settings screen where the user can manually grant
+  /// `USE_FULL_SCREEN_INTENT`. There is no in-app permission dialog for this;
+  /// the user must flip the toggle themselves. No-op on other platforms.
+  static Future<void> openFullScreenIntentSettings() async {
+    if (!Platform.isAndroid) return;
+    await _fullScreenIntentChannel.invokeMethod('openFullScreenIntentSettings');
+  }
+
 
   static Future<void> clear() async {
     await Alarm.stopAll();

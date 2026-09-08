@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sophie/models/note.dart';
 import 'package:sophie/screens/notes_screen.dart';
@@ -53,6 +54,13 @@ Widget _buildScreen() {
 void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    PackageInfo.setMockInitialValues(
+      appName: 'Sophie',
+      packageName: 'com.example.sophie',
+      version: '1.0.0',
+      buildNumber: '1',
+      buildSignature: '',
+    );
     await Storage.init();
     NoteEventBus.instance.handlers.clear();
   });
