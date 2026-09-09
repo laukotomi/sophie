@@ -86,6 +86,7 @@ class AlertActions {
       content: NotificationContent(
         id: action.id!,
         channelKey: action.channelKey!,
+        icon: Alerts.notificationIcon,
         title: action.title!,
         body: action.body,
         payload: action.payload,

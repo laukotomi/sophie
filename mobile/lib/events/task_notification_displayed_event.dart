@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:collection/collection.dart';
 import 'package:sophie/models/task.dart';
 import 'package:sophie/services/alert_notifications.dart';
 import 'package:sophie/services/storage.dart';
@@ -32,15 +33,15 @@ class TaskNotificationDisplayedEvent extends TaskEvent {
     Function setState,
   ) async {
     final taskAlerts = Storage.getTaskAlerts(taskId);
+    final alert = taskAlerts.firstWhereOrNull((a) => a.id == alarmId);
+    if (alert == null) return;
 
-    for (final alert in taskAlerts.where(
-      (alert) => alert.active && alert.id != alarmId,
+    for (final staleAlert in taskAlerts.where(
+      (staleAlert) =>
+          staleAlert.id != alarmId &&
+          !staleAlert.scheduledDateTime.isAfter(alert.scheduledDateTime),
     )) {
-      await AlertNotifications.cancelAlarm(alert);
+      await AlertNotifications.cancelAlarm(staleAlert);
     }
-
-    final alert = taskAlerts.firstWhere((a) => a.id == alarmId);
-    alert.active = true;
-    await Storage.updateTaskAlerts(taskAlerts);
   }
 }

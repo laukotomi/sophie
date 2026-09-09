@@ -10,6 +10,8 @@ import 'package:sophie/models/settings.dart';
 import 'package:sophie/services/alert_actions.dart';
 
 class Alerts {
+  static const notificationIcon = 'resource://drawable/notification_icon';
+
   static const _silentNotificationKey = 'task_silent_notifications';
   static const _gentleNotificationKey = 'task_gentle_notifications';
   // permission_handler has no API for this; Android 14+ requires opening a
@@ -57,7 +59,6 @@ class Alerts {
     await _fullScreenIntentChannel.invokeMethod('openFullScreenIntentSettings');
   }
 
-
   static Future<void> clear() async {
     await Alarm.stopAll();
     await AwesomeNotifications().cancelAll();
@@ -73,7 +74,6 @@ class Alerts {
       alertTypes,
     );
     await cancelByAlarmId(notification.id);
-    notification.active = false;
 
     if (alertTypes.contains(AlertType.alarm) &&
         !notification.muted &&
@@ -97,6 +97,7 @@ class Alerts {
               alertTypes.contains(AlertType.gentle) && !notification.muted
               ? _gentleNotificationKey
               : _silentNotificationKey,
+          icon: notificationIcon,
           title: 'Sophie',
           body: notification.body,
           payload: {
@@ -176,7 +177,7 @@ class Alerts {
   }
 
   static Future<void> _initAwesomeNotifications() async {
-    await AwesomeNotifications().initialize(null, [
+    await AwesomeNotifications().initialize(notificationIcon, [
       NotificationChannel(
         channelGroupKey: 'sophie_tasks',
         channelKey: _silentNotificationKey,

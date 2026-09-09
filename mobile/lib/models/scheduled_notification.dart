@@ -9,7 +9,6 @@ class ScheduledNotification {
   DateTime scheduledDateTime;
   bool muted;
   bool rescheduled;
-  bool active = false;
 
   ScheduledNotification({
     required this.id,
@@ -32,7 +31,7 @@ class ScheduledNotification {
         rescheduled: m['rescheduled'] as bool,
         manualRepeat: m['manualRepeat'] as bool? ?? false,
         alertType: AlertType.fromJson(m['alertType'] as String),
-      )..active = m['active'] as bool? ?? false;
+      );
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -43,6 +42,5 @@ class ScheduledNotification {
     'alertType': alertType.toJson(),
     'manualRepeat': manualRepeat,
     'rescheduled': rescheduled,
-    'active': active,
   };
 }
