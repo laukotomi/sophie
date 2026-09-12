@@ -35,10 +35,14 @@ class NotificationEventBus {
       return true;
     }
 
-    final sendPort = IsolateNameServer.lookupPortByName(portName);
-    if (sendPort != null) {
-      sendPort.send(event.toJson());
-      return true;
+    for (var i = 0; i < 4; i++) {
+      final sendPort = IsolateNameServer.lookupPortByName(portName);
+      if (sendPort != null) {
+        sendPort.send(event.toJson());
+        return true;
+      }
+
+      await Future.delayed(const Duration(seconds: 1));
     }
 
     return false;

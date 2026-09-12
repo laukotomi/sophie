@@ -70,7 +70,7 @@ class TaskSetDoneEvent extends TaskEvent {
 
     DateTime? nextDueAt;
     if (doneAt != null) {
-      if (task.collaborators.isNotEmpty && !Storage.offlineMode) {
+      if (task.collaborators.isNotEmpty) {
         final isDoneAlready = await getIt<BackendTask>().isTaskDone(taskId);
         if (isDoneAlready) {
           await TaskEventBus.instance.emit(

@@ -47,7 +47,7 @@ class TaskSnoozeNotificationEvent extends TaskEvent {
     Function setState,
   ) async {
     final task = tasks.firstWhere((t) => t.id == taskId);
-    if (task.collaborators.isNotEmpty && !Storage.offlineMode) {
+    if (task.collaborators.isNotEmpty) {
       final isDoneAlready = await getIt<BackendTask>().isTaskDone(taskId);
       if (isDoneAlready) {
         await TaskEventBus.instance.emit(TaskAlreadyDoneEvent(taskId: taskId));

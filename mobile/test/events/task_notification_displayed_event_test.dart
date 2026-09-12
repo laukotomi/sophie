@@ -11,7 +11,6 @@ import 'package:sophie/services/storage.dart';
 ScheduledNotification _notification({
   required int id,
   required DateTime scheduledDateTime,
-  bool active = false,
 }) {
   return ScheduledNotification(
     id: id,
